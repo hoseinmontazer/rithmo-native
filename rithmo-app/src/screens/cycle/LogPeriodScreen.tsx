@@ -21,6 +21,7 @@ import {
   mapPeriodError,
   overlapConflictFrom,
   suggestedEndForOverlap,
+  typicalPeriodLength,
 } from '@utils/periodCalendar';
 import type { CycleStackParamList } from '@navigation/types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -128,6 +129,11 @@ function CustomDatePickerSheet({
   );
 }
 
+// Dots drawn for the length summary; more days show as "+n".
+const MAX_DOTS = 12;
+// Longer than this is not a plausible period (the backend's own filter).
+const MAX_PLAUSIBLE_DAYS = 10;
+
 // ── End Active Period Sheet ──────────────────────────────────────────────────
 // Shown when a new period is logged while an earlier one is still open. The
 // end it offers is that period's usual end (never "today" by default: a period
@@ -140,6 +146,7 @@ function EndPeriodSheet({
   activePeriodStartDate,
   currentEnd,
   predictedEnd,
+  usualLength,
   newStartDate,
   onClose,
   onConfirm,
@@ -153,6 +160,8 @@ function EndPeriodSheet({
   /** Its recorded end (overlap mode only). */
   currentEnd: string | null;
   predictedEnd: string | null;
+  /** The user's usual period length in days, offered as a one-tap choice. */
+  usualLength: number;
   newStartDate: string;
   onClose: () => void;
   onConfirm: (endDate: string) => void;
@@ -176,18 +185,24 @@ function EndPeriodSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, activePeriodStartDate, newStartDate]);
 
-  // Quick choices: the usual end first, then the last allowed days.
-  const quick: string[] = [];
-  if (range) {
-    for (const d of [range.suggested, range.max, addDays(range.max, -1)]) {
-      if (d >= range.min && d <= range.max && !quick.includes(d)) {quick.push(d);}
-    }
-  }
-
   const fmt = (iso: string) =>
     faDate(new Date(iso + 'T00:00:00'), { year: false });
   const startLabel = activePeriodStartDate ? faDateShort(activePeriodStartDate) : '';
   const lengthDays = range ? daysBetween(range.min, endDate) + 1 : 0;
+  // The length recorded now (overlap mode), to show what the fix changes.
+  const recordedLength =
+    mode === 'overlap' && currentEnd && activePeriodStartDate
+      ? daysBetween(activePeriodStartDate, currentEnd) + 1
+      : null;
+  const maxLength = range ? daysBetween(range.min, range.max) + 1 : 0;
+  const canShorter = !!range && lengthDays > 1;
+  const canLonger = !!range && lengthDays < maxLength;
+  const usualFits = !!range && usualLength >= 1 && usualLength <= maxLength;
+  const setLength = (days: number) => {
+    if (!range) {return;}
+    const clamped = Math.max(1, Math.min(days, maxLength));
+    setEndDate(addDays(range.min, clamped - 1));
+  };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -225,50 +240,112 @@ function EndPeriodSheet({
               </Text>
             </View>
 
-            {/* Date choices */}
+            {/* How long it was: dates, length and the user's usual, at a glance */}
             {range && (
               <View style={{ marginBottom: spacing[4] }}>
-                <Text style={[styles.fieldSectionLabel, { color: colors.textTertiary, fontSize: typography.xs, marginBottom: spacing[2] }]}>
-                  تاریخ پایان
-                </Text>
-                <View style={styles.quickDatesRow}>
-                  {quick.map((d) => {
-                    const isSel = d === endDate;
-                    return (
-                      <TouchableOpacity
-                        key={d}
-                        onPress={() => {
-                          setEndDate(d);
-                          setShowPicker(false);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSel }}
-                        style={[
-                          styles.datePillBtn,
-                          {
-                            backgroundColor: isSel ? colors.menstrual + '18' : colors.surfaceSecondary,
-                            borderColor: isSel ? colors.menstrual : colors.border,
-                            borderRadius: borderRadius.md,
-                            padding: spacing[2],
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.datePillText, { color: isSel ? colors.menstrual : colors.textPrimary, fontSize: typography.xs, fontWeight: isSel ? '700' : '400' }]}>
-                          {fmt(d)}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                <View style={[styles.summaryCard, { backgroundColor: colors.surfaceSecondary, borderRadius: borderRadius.lg, padding: spacing[3] }]}>
+                  <View style={styles.summaryRow}>
+                    <View style={styles.summaryCol}>
+                      <Text style={{ color: colors.textTertiary, fontSize: typography.xs }}>شروع</Text>
+                      <Text style={{ color: colors.textPrimary, fontSize: typography.sm, fontWeight: '700' }}>{fmt(range.min)}</Text>
+                    </View>
+                    <Icon name="arrow-left" size={16} color={colors.textTertiary} />
+                    <View style={styles.summaryCol}>
+                      <Text style={{ color: colors.textTertiary, fontSize: typography.xs }}>پایان</Text>
+                      <Text style={{ color: colors.textPrimary, fontSize: typography.sm, fontWeight: '700' }}>{fmt(endDate)}</Text>
+                    </View>
+                    <View style={[styles.lengthBadge, { backgroundColor: colors.menstrual + '18', borderRadius: borderRadius.md }]}>
+                      <Text style={{ color: colors.menstrual, fontSize: typography.lg, fontWeight: '800' }}>{toFa(lengthDays)}</Text>
+                      <Text style={{ color: colors.menstrual, fontSize: typography.xs }}>روز</Text>
+                    </View>
+                  </View>
+
+                  {/* One dot per day of bleeding */}
+                  <View style={[styles.dotsRow, { marginTop: spacing[3] }]} accessible={false}>
+                    {Array.from({ length: Math.min(lengthDays, MAX_DOTS) }).map((_, i) => (
+                      <View key={i} style={[styles.dayDot, { backgroundColor: colors.menstrual }]} />
+                    ))}
+                    {lengthDays > MAX_DOTS && (
+                      <Text style={{ color: colors.textTertiary, fontSize: typography.xs }}>{`+${toFa(lengthDays - MAX_DOTS)}`}</Text>
+                    )}
+                  </View>
+
+                  {recordedLength !== null && recordedLength !== lengthDays && (
+                    <Text style={{ color: colors.textSecondary, fontSize: typography.xs, marginTop: spacing[2] }}>
+                      {`الان ${toFa(recordedLength)} روز ثبت شده؛ بعد از اصلاح ${toFa(lengthDays)} روز می‌شود.`}
+                    </Text>
+                  )}
                 </View>
-                <TouchableOpacity
-                  onPress={() => setShowPicker((v) => !v)}
-                  accessibilityRole="button"
-                  style={{ marginTop: spacing[2], paddingVertical: spacing[1] }}
-                >
-                  <Text style={{ color: colors.primary, fontSize: typography.sm, fontWeight: '600' }}>
-                    {showPicker ? 'بستن تقویم' : 'روز دیگر'}
+
+                {/* Length stepper: people remember "about six days" more easily than a date */}
+                <Text style={[styles.fieldSectionLabel, { color: colors.textTertiary, fontSize: typography.xs, marginTop: spacing[4], marginBottom: spacing[2] }]}>
+                  چند روز طول کشید؟
+                </Text>
+                <View style={styles.stepperRow}>
+                  <TouchableOpacity
+                    onPress={() => setLength(lengthDays - 1)}
+                    disabled={!canShorter}
+                    accessibilityRole="button"
+                    accessibilityLabel="یک روز کمتر"
+                    style={[styles.stepBtn, { borderColor: colors.border, borderRadius: borderRadius.md, opacity: canShorter ? 1 : 0.35 }]}
+                  >
+                    <Icon name="minus" size={20} color={colors.textPrimary} />
+                  </TouchableOpacity>
+                  <Text
+                    style={[styles.stepValue, { color: colors.textPrimary, fontSize: typography.xl }]}
+                    accessibilityLiveRegion="polite"
+                  >
+                    {`${toFa(lengthDays)} روز`}
                   </Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setLength(lengthDays + 1)}
+                    disabled={!canLonger}
+                    accessibilityRole="button"
+                    accessibilityLabel="یک روز بیشتر"
+                    style={[styles.stepBtn, { borderColor: colors.border, borderRadius: borderRadius.md, opacity: canLonger ? 1 : 0.35 }]}
+                  >
+                    <Icon name="plus" size={20} color={colors.textPrimary} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Shortcuts */}
+                <View style={[styles.quickDatesRow, { marginTop: spacing[3] }]}>
+                  {usualFits && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setLength(usualLength);
+                        setShowPicker(false);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: lengthDays === usualLength }}
+                      style={[
+                        styles.datePillBtn,
+                        {
+                          backgroundColor: lengthDays === usualLength ? colors.menstrual + '18' : colors.surfaceSecondary,
+                          borderColor: lengthDays === usualLength ? colors.menstrual : colors.border,
+                          borderRadius: borderRadius.md,
+                          padding: spacing[2],
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.datePillText, { color: lengthDays === usualLength ? colors.menstrual : colors.textPrimary, fontSize: typography.xs, fontWeight: '600' }]}>
+                        {`طول معمول تو (${toFa(usualLength)} روز)`}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    onPress={() => setShowPicker((v) => !v)}
+                    accessibilityRole="button"
+                    style={[
+                      styles.datePillBtn,
+                      { backgroundColor: colors.surfaceSecondary, borderColor: colors.border, borderRadius: borderRadius.md, padding: spacing[2] },
+                    ]}
+                  >
+                    <Text style={[styles.datePillText, { color: colors.primary, fontSize: typography.xs, fontWeight: '600' }]}>
+                      {showPicker ? 'بستن تقویم' : 'انتخاب روز پایان از تقویم'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
                 {showPicker && (
                   <View style={{ marginTop: spacing[2] }}>
                     <JalaliDatePicker
@@ -282,9 +359,20 @@ function EndPeriodSheet({
                     />
                   </View>
                 )}
-                <Text style={{ color: colors.textSecondary, fontSize: typography.xs, marginTop: spacing[2] }}>
-                  طول دوره‌ی قبلی: {toFa(lengthDays)} روز
-                </Text>
+
+                {/* An honest nudge when the length looks like a mistake */}
+                {lengthDays > MAX_PLAUSIBLE_DAYS ? (
+                  <View style={[styles.endPeriodNote, { backgroundColor: colors.warningBg, borderRadius: borderRadius.md, padding: spacing[3], marginTop: spacing[3] }]}>
+                    <Icon name="alert-circle-outline" size={16} color={colors.warning} />
+                    <Text style={[styles.endPeriodNoteText, { color: colors.warning, fontSize: typography.xs }]}>
+                      {`دوره‌ی ${toFa(lengthDays)} روزه معمول نیست. اگر دقیق یادت نیست، «طول معمول تو» را بزن؛ بعداً هم می‌توانی اصلاحش کنی.`}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={{ color: colors.textTertiary, fontSize: typography.xs, marginTop: spacing[3] }}>
+                    دقیق یادت نیست؟ نزدیک‌ترین تخمین هم کافی است؛ بعداً از تقویم قابل اصلاح است.
+                  </Text>
+                )}
               </View>
             )}
 
@@ -786,6 +874,7 @@ export default function LogPeriodScreen() {
         currentEnd={endPeriodSheet.currentEnd}
         onClose={() => setEndPeriodSheet(s => ({ ...s, visible: false }))}
         predictedEnd={endPeriodSheet.mode === 'overlap' ? endPeriodSheet.suggestedEnd : activePredictedEnd}
+        usualLength={typicalPeriodLength(periodsList as any[] | undefined)}
         newStartDate={formatDateISO(startDate)}
         onConfirm={handleEndAndStartNew}
         onEndOnly={handleEndOnly}
@@ -795,7 +884,16 @@ export default function LogPeriodScreen() {
 }
 
 const styles = StyleSheet.create({
-  endPeriodScroll: { maxHeight: 560 },
+  endPeriodScroll: { maxHeight: 600 },
+  summaryCard: {},
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  summaryCol: { flex: 1, gap: 2 },
+  lengthBadge: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6, minWidth: 56 },
+  dotsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  dayDot: { width: 12, height: 12, borderRadius: 6 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  stepBtn: { width: 48, height: 48, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { fontWeight: '800', textAlign: 'center', flex: 1 },
   root: { flex: 1 },
   headerTitle: {
     fontWeight: '700',
