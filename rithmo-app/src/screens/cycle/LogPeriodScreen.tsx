@@ -16,14 +16,14 @@ import { useTheme } from '@hooks/useTheme';
 import { screen } from '@theme/spacing';
 import { JalaliDatePicker } from '@components/cycle/JalaliDatePicker';
 import { Button, Icon } from '@components/ui';
-import { mapPeriodError } from '@utils/periodCalendar';
+import { endRangeForOpenPeriod, mapPeriodError } from '@utils/periodCalendar';
 import type { CycleStackParamList } from '@navigation/types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCreatePeriod, usePatchPeriod } from '@hooks/queries/usePeriods';
+import { useCreatePeriod, usePatchPeriod, usePeriods } from '@hooks/queries/usePeriods';
 import { usePregnancyStatus } from '@hooks/queries/usePregnancy';
 import { useToast } from '../../context/ToastContext';
-import { formatDateISO } from '@utils/dateUtils';
-import { faDate, faDateShort } from '@utils/persian';
+import { addDays, daysBetween, formatDateISO, todayISO } from '@utils/dateUtils';
+import { faDate, faDateShort, toFa } from '@utils/persian';
 
 interface ActivePeriodError {
   error: string;
@@ -124,58 +124,58 @@ function CustomDatePickerSheet({
 }
 
 // ── End Active Period Sheet ──────────────────────────────────────────────────
+// Shown when a new period is logged while an earlier one is still open. The
+// end it offers is that period's usual end (never "today" by default: a period
+// the user forgot to end would otherwise be saved weeks long), any day up to
+// the day before the new start can be picked, and nothing that would overlap
+// the new period is offered.
 function EndPeriodSheet({
   visible,
   activePeriodStartDate,
+  predictedEnd,
+  newStartDate,
   onClose,
   onConfirm,
   onEndOnly,
 }: {
   visible: boolean;
   activePeriodStartDate: string;
+  predictedEnd: string | null;
+  newStartDate: string;
   onClose: () => void;
   onConfirm: (endDate: string) => void;
   onEndOnly: (endDate: string) => void;
 }) {
   const { colors, spacing, typography, borderRadius } = useTheme();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = todayISO();
+  const range = activePeriodStartDate
+    ? endRangeForOpenPeriod({ start: activePeriodStartDate, predictedEnd, nextStart: newStartDate, today })
+    : null;
 
-  const startDate = new Date(activePeriodStartDate || today);
-  startDate.setHours(0, 0, 0, 0);
-
-  // Minimum end date: the start date itself (a 1-day period is valid —
-  // end_date is inclusive, so start == end means one day of bleeding).
-  const minEnd = new Date(startDate);
-
-  const defaultEnd = today >= minEnd ? today : minEnd;
-  const [endDate, setEndDate] = useState(defaultEnd);
+  const [endDate, setEndDate] = useState(range?.suggested ?? today);
+  const [showPicker, setShowPicker] = useState(false);
 
   React.useEffect(() => {
     if (visible) {
-      const t = new Date();
-      t.setHours(0, 0, 0, 0);
-      const s = new Date(activePeriodStartDate || t);
-      s.setHours(0, 0, 0, 0);
-      const m = new Date(s);
-      setEndDate(t >= m ? new Date(t) : new Date(m));
+      setEndDate(range?.suggested ?? today);
+      setShowPicker(false);
     }
-  }, [visible, activePeriodStartDate]);
+    // Reset only when the sheet opens for a period.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, activePeriodStartDate, newStartDate]);
 
-  const validDates: Date[] = [];
-  if (today >= minEnd) {
-    const c = new Date(minEnd);
-    while (c <= today) {
-      validDates.push(new Date(c));
-      c.setDate(c.getDate() + 1);
+  // Quick choices: the usual end first, then the last allowed days.
+  const quick: string[] = [];
+  if (range) {
+    for (const d of [range.suggested, range.max, addDays(range.max, -1)]) {
+      if (d >= range.min && d <= range.max && !quick.includes(d)) {quick.push(d);}
     }
-    validDates.reverse();
   }
 
-  const noValidDates = validDates.length === 0;
-
-  const fmt = (d: Date) =>
-    faDate(d, { weekday: 'short', month: 'short', day: 'numeric' });
+  const fmt = (iso: string) =>
+    faDate(new Date(iso + 'T00:00:00'), { year: false });
+  const startLabel = activePeriodStartDate ? faDateShort(activePeriodStartDate) : '';
+  const lengthDays = range ? daysBetween(range.min, endDate) + 1 : 0;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -186,10 +186,10 @@ function EndPeriodSheet({
           <View style={[styles.endPeriodHeader, { padding: spacing[4], borderBottomColor: colors.border }]}>
             <View>
               <Text style={[styles.modalTitle, { color: colors.textPrimary, fontSize: typography.base }]}>
-                دوره‌ی قبلی هنوز فعال است
+                پایان دوره‌ی قبلی ثبت نشده
               </Text>
               <Text style={[styles.modalSubtitle, { color: colors.textSecondary, fontSize: typography.xs, marginTop: 2 }]}>
-                شروع: {faDateShort(startDate)}
+                شروع: {startLabel}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="بستن">
@@ -197,30 +197,36 @@ function EndPeriodSheet({
             </TouchableOpacity>
           </View>
 
-          <View style={{ padding: spacing[4] }}>
+          <ScrollView style={styles.endPeriodScroll}>
+            <View style={{ padding: spacing[4] }}>
             {/* Context Note */}
             <View style={[styles.endPeriodNote, { backgroundColor: colors.surfaceSecondary, borderRadius: borderRadius.md, padding: spacing[3], marginBottom: spacing[4] }]}>
               <Icon name="information-outline" size={16} color={colors.primary} />
               <Text style={[styles.endPeriodNoteText, { color: colors.textSecondary, fontSize: typography.xs }]}>
-                {noValidDates
-                  ? `دوره اخیرا شروع شده. زودترین تاریخ پایان مجاز: ${faDateShort(minEnd)}.`
-                  : `لطفا تاریخ پایان دوره‌ی قبلی را مشخص کن (حداقل ۱ روز).`}
+                {range
+                  ? 'دوره‌ی قبلی‌ات کِی تمام شد؟ تاریخ پیشنهادی بر اساس طول معمول دوره‌هایت است؛ اگر درست نیست، روز دیگری انتخاب کن.'
+                  : 'شروع دوره‌ی جدید باید بعد از شروع دوره‌ی قبلی باشد. تاریخ شروع را عوض کن یا دوره‌ی قبلی را ادامه بده.'}
               </Text>
             </View>
 
             {/* Date choices */}
-            {!noValidDates && (
+            {range && (
               <View style={{ marginBottom: spacing[4] }}>
                 <Text style={[styles.fieldSectionLabel, { color: colors.textTertiary, fontSize: typography.xs, marginBottom: spacing[2] }]}>
                   تاریخ پایان
                 </Text>
                 <View style={styles.quickDatesRow}>
-                  {validDates.slice(0, 3).map((d, i) => {
-                    const isSel = d.toDateString() === endDate.toDateString();
+                  {quick.map((d) => {
+                    const isSel = d === endDate;
                     return (
                       <TouchableOpacity
-                        key={i}
-                        onPress={() => setEndDate(d)}
+                        key={d}
+                        onPress={() => {
+                          setEndDate(d);
+                          setShowPicker(false);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSel }}
                         style={[
                           styles.datePillBtn,
                           {
@@ -238,35 +244,61 @@ function EndPeriodSheet({
                     );
                   })}
                 </View>
+                <TouchableOpacity
+                  onPress={() => setShowPicker((v) => !v)}
+                  accessibilityRole="button"
+                  style={{ marginTop: spacing[2], paddingVertical: spacing[1] }}
+                >
+                  <Text style={{ color: colors.primary, fontSize: typography.sm, fontWeight: '600' }}>
+                    {showPicker ? 'بستن تقویم' : 'روز دیگر'}
+                  </Text>
+                </TouchableOpacity>
+                {showPicker && (
+                  <View style={{ marginTop: spacing[2] }}>
+                    <JalaliDatePicker
+                      value={endDate}
+                      min={range.min}
+                      max={range.max}
+                      onSelect={(iso) => {
+                        setEndDate(iso);
+                        setShowPicker(false);
+                      }}
+                    />
+                  </View>
+                )}
+                <Text style={{ color: colors.textSecondary, fontSize: typography.xs, marginTop: spacing[2] }}>
+                  طول دوره‌ی قبلی: {toFa(lengthDays)} روز
+                </Text>
               </View>
             )}
 
             {/* Actions */}
             <View style={{ gap: spacing[2] }}>
               <Button
-                label={noValidDates ? 'ادامه‌ی دوره‌ی فعال' : 'پایان و شروع دوره‌ی جدید'}
+                label={range ? 'پایان و شروع دوره‌ی جدید' : 'ادامه‌ی دوره‌ی فعال'}
                 onPress={() => {
-                  if (noValidDates) {
-                    onClose();
+                  if (range) {
+                    onConfirm(endDate);
                   } else {
-                    onConfirm(formatDateISO(endDate));
+                    onClose();
                   }
                 }}
                 size="md"
                 fullWidth
               />
 
-              {!noValidDates && (
+              {range && (
                 <Button
                   label="فقط پایان دوره‌ی قبل"
-                  onPress={() => onEndOnly(formatDateISO(endDate))}
+                  onPress={() => onEndOnly(endDate)}
                   variant="outline"
                   size="md"
                   fullWidth
                 />
               )}
             </View>
-          </View>
+            </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -304,6 +336,11 @@ export default function LogPeriodScreen() {
 
   const createMutation = useCreatePeriod();
   const patchMutation = usePatchPeriod();
+  const { data: periodsList } = usePeriods();
+  // The backend's predicted end of the open period: the sheet's suggestion.
+  const activePredictedEnd: string | null =
+    ((periodsList as any[] | undefined) ?? []).find((p: any) => p.id === endPeriodSheet.activePeriodId)
+      ?.predicted_end_date ?? null;
   const toast = useToast();
 
   const toggleChip = (list: string[], setList: (v: string[]) => void, val: string) => {
@@ -691,6 +728,8 @@ export default function LogPeriodScreen() {
         visible={endPeriodSheet.visible}
         activePeriodStartDate={endPeriodSheet.activePeriodStartDate}
         onClose={() => setEndPeriodSheet(s => ({ ...s, visible: false }))}
+        predictedEnd={activePredictedEnd}
+        newStartDate={formatDateISO(startDate)}
         onConfirm={handleEndAndStartNew}
         onEndOnly={handleEndOnly}
       />
@@ -699,6 +738,7 @@ export default function LogPeriodScreen() {
 }
 
 const styles = StyleSheet.create({
+  endPeriodScroll: { maxHeight: 560 },
   root: { flex: 1 },
   headerTitle: {
     fontWeight: '700',

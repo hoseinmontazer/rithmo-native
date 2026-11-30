@@ -44,15 +44,25 @@ export const CurrentPeriodCard = memo(function CurrentPeriodCard() {
     );
   };
 
-  const title = ongoing
+  // A period still open after AUTO_CLOSE_AFTER_DAYS days was almost certainly
+  // never ended: "day 74" would be false, and "ended today" would save a
+  // weeks-long period, so ask for the real end date instead.
+  const overdue = ongoing && current.overdue;
+  const title = overdue
+    ? 'پایان دوره‌ات ثبت نشده'
+    : ongoing
     ? `دوره‌ی جاری · روز ${toFa(current.dayNumber)}`
     : current.state === 'recent'
     ? 'آخرین دوره‌ات تازه تمام شده'
     : 'آخرین دوره‌ی ثبت‌شده';
-  const ago =
-    current.state === 'past'
-      ? `${toFa(current.daysSinceEnd)} روز پیش تمام شد`
-      : null;
+  const ago = overdue
+    ? 'کِی تمام شد؟ تاریخ پایان را ثبت کن تا پیش‌بینی‌ها درست بمانند.'
+    : current.state === 'past'
+    ? `${toFa(current.daysSinceEnd)} روز پیش تمام شد`
+    : null;
+  const estimatedNote = current.endEstimated
+    ? 'پایان این دوره را ریتمو بر اساس میانگین دوره‌هایت ثبت کرد؛ اگر درست نیست، اصلاحش کن.'
+    : null;
 
   return (
     <View
@@ -86,6 +96,9 @@ export const CurrentPeriodCard = memo(function CurrentPeriodCard() {
           {ago ? (
             <Text style={{ color: colors.textTertiary, fontSize: typography.xs, marginTop: 2 }}>{ago}</Text>
           ) : null}
+          {estimatedNote ? (
+            <Text style={{ color: colors.textTertiary, fontSize: typography.xs, marginTop: 2 }}>{estimatedNote}</Text>
+          ) : null}
         </View>
         <View style={[styles.editHint, { backgroundColor: colors.surfaceSecondary }]}>
           <Icon name="pencil-outline" size={18} color={colors.primary} />
@@ -93,7 +106,7 @@ export const CurrentPeriodCard = memo(function CurrentPeriodCard() {
       </TouchableOpacity>
 
       <View style={[styles.actions, { marginTop: spacing[3] }]}>
-        {ongoing ? (
+        {ongoing && !overdue ? (
           <View style={{ flex: 1 }}>
             <Button
               label="امروز تمام شد"
@@ -107,9 +120,9 @@ export const CurrentPeriodCard = memo(function CurrentPeriodCard() {
         ) : null}
         <View style={{ flex: 1 }}>
           <Button
-            label="ویرایش تاریخ‌ها"
+            label={overdue ? 'ثبت تاریخ پایان' : 'ویرایش تاریخ‌ها'}
             onPress={() => setEditing(true)}
-            variant={ongoing ? 'secondary' : 'primary'}
+            variant={ongoing && !overdue ? 'secondary' : 'primary'}
             size="md"
             fullWidth
           />
