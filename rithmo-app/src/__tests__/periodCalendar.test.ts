@@ -13,7 +13,10 @@ import {
   periodDraftFromRecord,
   AUTO_CLOSE_AFTER_DAYS,
   endRangeForOpenPeriod,
+  overlapConflictFrom,
   pickCurrentPeriod,
+  suggestedEndForOverlap,
+  typicalPeriodLength,
   periodLengthDays,
   validatePeriodDraft,
 } from '@utils/periodCalendar';
@@ -317,5 +320,43 @@ describe('a period the user forgot to end', () => {
 
   it('offers nothing when the new start is not after the open period', () => {
     expect(endRangeForOpenPeriod({ start: '2026-10-20', nextStart: '2026-10-20', today: TODAY })).toBeNull();
+  });
+});
+
+describe('a new period refused as overlapping an earlier one', () => {
+  // The server's error body: DRF wraps each value in a list.
+  const body = (end: string | null) => ({
+    error: ['This period overlaps with another cycle.'],
+    overlapping_period_id: ['12'],
+    overlapping_period_start: ['2026-08-11'],
+    overlapping_period_end: end ? [end] : [''],
+  });
+
+  it('reads the overlapping period from the error, and nothing else', () => {
+    expect(overlapConflictFrom(body('2026-10-23'))).toEqual({ periodId: 12, start: '2026-08-11', end: '2026-10-23' });
+    expect(overlapConflictFrom({ start_date: ['Start date cannot be in the future.'] })).toBeNull();
+    expect(overlapConflictFrom(undefined)).toBeNull();
+  });
+
+  it('a period wrongly ended weeks later is shortened to the usual length, not to the day before', () => {
+    const periods = [
+      { start_date: '2026-06-01', end_date: '2026-06-06' }, // 6
+      { start_date: '2026-07-01', end_date: '2026-07-06' }, // 6
+      { start_date: '2026-08-11', end_date: '2026-10-23' }, // the 74-day one: ignored
+    ];
+    expect(typicalPeriodLength(periods)).toBe(6);
+    const conflict = overlapConflictFrom(body('2026-10-23'))!;
+    expect(suggestedEndForOverlap(conflict, periods)).toBe('2026-08-16');
+  });
+
+  it('a plausible recorded end is kept (the range then clamps it before the new start)', () => {
+    const conflict = { periodId: 1, start: '2026-10-18', end: '2026-10-23' };
+    expect(suggestedEndForOverlap(conflict, [])).toBe('2026-10-23');
+    expect(endRangeForOpenPeriod({ start: conflict.start, predictedEnd: '2026-10-23', nextStart: '2026-10-21', today: TODAY })!.suggested)
+      .toBe('2026-10-20');
+  });
+
+  it('uses 5 days with no history', () => {
+    expect(typicalPeriodLength(undefined)).toBe(5);
   });
 });
