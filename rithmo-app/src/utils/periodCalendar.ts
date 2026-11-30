@@ -423,3 +423,51 @@ export function observationActionFor(dateStr: string, todayStr: string): 'today'
 }
 
 export const OBSERVATION_TODAY_ONLY_NOTE_FA = 'ثبت علامت فقط برای امروز ممکن است.';
+
+/** A recorded period the server said a new one overlaps. */
+export interface OverlapConflict {
+  periodId: number;
+  start: string;
+  end: string | null;
+}
+
+/**
+ * The overlapping period named in a create error (DRF wraps each value in a
+ * list), or null when the error is not an overlap. The server only counts a
+ * period that starts on or before the new start as overlapping.
+ */
+export function overlapConflictFrom(data: any): OverlapConflict | null {
+  if (!data || typeof data !== 'object') {return null;}
+  const id = Number(first(data.overlapping_period_id));
+  const start = first(data.overlapping_period_start);
+  if (!Number.isFinite(id) || id <= 0 || !start) {return null;}
+  const end = first(data.overlapping_period_end);
+  return { periodId: id, start: start.slice(0, 10), end: end ? end.slice(0, 10) : null };
+}
+
+/**
+ * The user's usual period length from their recorded periods (plausible ones
+ * only, 2-10 days), rounded; 5 with nothing to go on. Used to suggest an end
+ * for a period whose recorded end is clearly wrong.
+ */
+export function typicalPeriodLength(periods: any[] | undefined): number {
+  const lengths = (periods ?? [])
+    .filter((p) => p?.end_date && !p?.end_date_estimated)
+    .map((p) => daysBetween(p.start_date, p.end_date) + 1)
+    .filter((n) => n >= 2 && n <= 10);
+  if (!lengths.length) {return 5;}
+  return Math.round(lengths.reduce((a, b) => a + b, 0) / lengths.length);
+}
+
+/**
+ * The end to suggest when an overlapping period is shortened so a new one can
+ * start: its recorded end when that is a plausible length (the range clamps it
+ * before the new start), otherwise its start + the user's usual length, so a
+ * period wrongly ended weeks later is not kept weeks long.
+ */
+export function suggestedEndForOverlap(conflict: OverlapConflict, periods: any[] | undefined): string {
+  if (conflict.end && daysBetween(conflict.start, conflict.end) + 1 <= AUTO_CLOSE_AFTER_DAYS) {
+    return conflict.end;
+  }
+  return addDays(conflict.start, typicalPeriodLength(periods) - 1);
+}

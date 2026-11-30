@@ -16,7 +16,12 @@ import { useTheme } from '@hooks/useTheme';
 import { screen } from '@theme/spacing';
 import { JalaliDatePicker } from '@components/cycle/JalaliDatePicker';
 import { Button, Icon } from '@components/ui';
-import { endRangeForOpenPeriod, mapPeriodError } from '@utils/periodCalendar';
+import {
+  endRangeForOpenPeriod,
+  mapPeriodError,
+  overlapConflictFrom,
+  suggestedEndForOverlap,
+} from '@utils/periodCalendar';
 import type { CycleStackParamList } from '@navigation/types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCreatePeriod, usePatchPeriod, usePeriods } from '@hooks/queries/usePeriods';
@@ -131,7 +136,9 @@ function CustomDatePickerSheet({
 // the new period is offered.
 function EndPeriodSheet({
   visible,
+  mode,
   activePeriodStartDate,
+  currentEnd,
   predictedEnd,
   newStartDate,
   onClose,
@@ -139,7 +146,12 @@ function EndPeriodSheet({
   onEndOnly,
 }: {
   visible: boolean;
+  /** active: the earlier period has no end yet. overlap: it is recorded as
+   *  ending on or after the new start, so it has to be shortened. */
+  mode: 'active' | 'overlap';
   activePeriodStartDate: string;
+  /** Its recorded end (overlap mode only). */
+  currentEnd: string | null;
   predictedEnd: string | null;
   newStartDate: string;
   onClose: () => void;
@@ -186,10 +198,12 @@ function EndPeriodSheet({
           <View style={[styles.endPeriodHeader, { padding: spacing[4], borderBottomColor: colors.border }]}>
             <View>
               <Text style={[styles.modalTitle, { color: colors.textPrimary, fontSize: typography.base }]}>
-                پایان دوره‌ی قبلی ثبت نشده
+                {mode === 'overlap' ? 'دوره‌ی قبلی با این تاریخ تداخل دارد' : 'پایان دوره‌ی قبلی ثبت نشده'}
               </Text>
               <Text style={[styles.modalSubtitle, { color: colors.textSecondary, fontSize: typography.xs, marginTop: 2 }]}>
-                شروع: {startLabel}
+                {mode === 'overlap' && currentEnd
+                  ? `ثبت‌شده: از ${startLabel} تا ${faDateShort(currentEnd)}`
+                  : `شروع: ${startLabel}`}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="بستن">
@@ -203,7 +217,9 @@ function EndPeriodSheet({
             <View style={[styles.endPeriodNote, { backgroundColor: colors.surfaceSecondary, borderRadius: borderRadius.md, padding: spacing[3], marginBottom: spacing[4] }]}>
               <Icon name="information-outline" size={16} color={colors.primary} />
               <Text style={[styles.endPeriodNoteText, { color: colors.textSecondary, fontSize: typography.xs }]}>
-                {range
+                {range && mode === 'overlap'
+                  ? 'پایان دوره‌ی قبلی بعد از شروع دوره‌ی جدید ثبت شده. روزی را که واقعاً تمام شد انتخاب کن تا هر دو دوره درست ثبت شوند.'
+                  : range
                   ? 'دوره‌ی قبلی‌ات کِی تمام شد؟ تاریخ پیشنهادی بر اساس طول معمول دوره‌هایت است؛ اگر درست نیست، روز دیگری انتخاب کن.'
                   : 'شروع دوره‌ی جدید باید بعد از شروع دوره‌ی قبلی باشد. تاریخ شروع را عوض کن یا دوره‌ی قبلی را ادامه بده.'}
               </Text>
@@ -275,7 +291,13 @@ function EndPeriodSheet({
             {/* Actions */}
             <View style={{ gap: spacing[2] }}>
               <Button
-                label={range ? 'پایان و شروع دوره‌ی جدید' : 'ادامه‌ی دوره‌ی فعال'}
+                label={
+                  range
+                    ? mode === 'overlap'
+                      ? 'اصلاح دوره‌ی قبلی و ثبت دوره‌ی جدید'
+                      : 'پایان و شروع دوره‌ی جدید'
+                    : 'ادامه‌ی دوره‌ی فعال'
+                }
                 onPress={() => {
                   if (range) {
                     onConfirm(endDate);
@@ -287,7 +309,7 @@ function EndPeriodSheet({
                 fullWidth
               />
 
-              {range && (
+              {range && mode === 'active' && (
                 <Button
                   label="فقط پایان دوره‌ی قبل"
                   onPress={() => onEndOnly(endDate)}
@@ -330,9 +352,20 @@ export default function LogPeriodScreen() {
   // Active period conflict state
   const [endPeriodSheet, setEndPeriodSheet] = useState<{
     visible: boolean;
+    mode: 'active' | 'overlap';
     activePeriodId: number;
     activePeriodStartDate: string;
-  }>({ visible: false, activePeriodId: 0, activePeriodStartDate: '' });
+    /** overlap mode: the earlier period's recorded end and suggested new end. */
+    currentEnd: string | null;
+    suggestedEnd: string | null;
+  }>({
+    visible: false,
+    mode: 'active',
+    activePeriodId: 0,
+    activePeriodStartDate: '',
+    currentEnd: null,
+    suggestedEnd: null,
+  });
 
   const createMutation = useCreatePeriod();
   const patchMutation = usePatchPeriod();
@@ -367,11 +400,28 @@ export default function LogPeriodScreen() {
         },
         onError: (error: any) => {
           const data = error?.response?.data as ActivePeriodError | undefined;
+          // An earlier period recorded as ending on or after the new start
+          // (typically one ended "today" by mistake): offer to shorten it
+          // right here instead of leaving the user to find and fix it.
+          const overlap = data?.active_period_id ? null : overlapConflictFrom(data);
+          const newStart = formatDateISO(startDate);
           if (data?.active_period_id) {
             setEndPeriodSheet({
               visible: true,
+              mode: 'active',
               activePeriodId: data.active_period_id,
               activePeriodStartDate: data.start_date,
+              currentEnd: null,
+              suggestedEnd: null,
+            });
+          } else if (overlap && overlap.start < newStart) {
+            setEndPeriodSheet({
+              visible: true,
+              mode: 'overlap',
+              activePeriodId: overlap.periodId,
+              activePeriodStartDate: overlap.start,
+              currentEnd: overlap.end,
+              suggestedEnd: suggestedEndForOverlap(overlap, periodsList as any[] | undefined),
             });
           } else {
             toast.error('ثبت نشد', mapPeriodError(error).message);
@@ -395,7 +445,12 @@ export default function LogPeriodScreen() {
             },
             {
               onSuccess: () => {
-                toast.success('ثبت دوره', 'دوره‌ی قبل پایان یافت و دوره‌ی جدید ثبت شد.');
+                toast.success(
+                  'ثبت دوره',
+                  endPeriodSheet.mode === 'overlap'
+                    ? 'دوره‌ی قبل اصلاح شد و دوره‌ی جدید ثبت شد.'
+                    : 'دوره‌ی قبل پایان یافت و دوره‌ی جدید ثبت شد.',
+                );
                 navigation.goBack();
               },
               // The previous period is already closed at this point: say so,
@@ -726,9 +781,11 @@ export default function LogPeriodScreen() {
       {/* End Period Sheet */}
       <EndPeriodSheet
         visible={endPeriodSheet.visible}
+        mode={endPeriodSheet.mode}
         activePeriodStartDate={endPeriodSheet.activePeriodStartDate}
+        currentEnd={endPeriodSheet.currentEnd}
         onClose={() => setEndPeriodSheet(s => ({ ...s, visible: false }))}
-        predictedEnd={activePredictedEnd}
+        predictedEnd={endPeriodSheet.mode === 'overlap' ? endPeriodSheet.suggestedEnd : activePredictedEnd}
         newStartDate={formatDateISO(startDate)}
         onConfirm={handleEndAndStartNew}
         onEndOnly={handleEndOnly}
