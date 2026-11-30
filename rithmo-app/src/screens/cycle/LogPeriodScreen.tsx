@@ -21,7 +21,7 @@ import {
   mapPeriodError,
   overlapConflictFrom,
   suggestedEndForOverlap,
-  typicalPeriodLength,
+  usualLengthOf,
 } from '@utils/periodCalendar';
 import type { CycleStackParamList } from '@navigation/types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -874,7 +874,7 @@ export default function LogPeriodScreen() {
         currentEnd={endPeriodSheet.currentEnd}
         onClose={() => setEndPeriodSheet(s => ({ ...s, visible: false }))}
         predictedEnd={endPeriodSheet.mode === 'overlap' ? endPeriodSheet.suggestedEnd : activePredictedEnd}
-        usualLength={typicalPeriodLength(periodsList as any[] | undefined)}
+        usualLength={usualLengthOf(periodsList as any[] | undefined)}
         newStartDate={formatDateISO(startDate)}
         onConfirm={handleEndAndStartNew}
         onEndOnly={handleEndOnly}

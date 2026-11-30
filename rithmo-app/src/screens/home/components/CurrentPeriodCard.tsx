@@ -44,7 +44,7 @@ export const CurrentPeriodCard = memo(function CurrentPeriodCard() {
     );
   };
 
-  // A period still open after AUTO_CLOSE_AFTER_DAYS days was almost certainly
+  // A period still open past its usual length + grace days was almost certainly
   // never ended: "day 74" would be false, and "ended today" would save a
   // weeks-long period, so ask for the real end date instead.
   const overdue = ongoing && current.overdue;
@@ -57,11 +57,13 @@ export const CurrentPeriodCard = memo(function CurrentPeriodCard() {
     : 'آخرین دوره‌ی ثبت‌شده';
   const ago = overdue
     ? 'کِی تمام شد؟ تاریخ پایان را ثبت کن تا پیش‌بینی‌ها درست بمانند.'
+    : current.askEnd
+    ? `دوره‌هایت معمولاً ${toFa(current.usualLength)} روز است. اگر تمام شده، «امروز تمام شد» را بزن.`
     : current.state === 'past'
     ? `${toFa(current.daysSinceEnd)} روز پیش تمام شد`
     : null;
   const estimatedNote = current.endEstimated
-    ? 'پایان این دوره را ریتمو بر اساس میانگین دوره‌هایت ثبت کرد؛ اگر درست نیست، اصلاحش کن.'
+    ? 'پایان این دوره را ریتمو بر اساس طول معمول دوره‌هایت ثبت کرد؛ اگر درست نیست، اصلاحش کن.'
     : null;
 
   return (

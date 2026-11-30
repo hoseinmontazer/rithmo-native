@@ -330,7 +330,12 @@ export interface CurrentPeriodView {
   dayNumber: number;
   /** Whole days since the recorded end (0 while ongoing). */
   daysSinceEnd: number;
-  /** Ongoing for more than AUTO_CLOSE_AFTER_DAYS days: the user almost
+  /** The user's usual period length in days. */
+  usualLength: number;
+  /** Ongoing from the usual last day through the grace days: worth asking
+   *  "has it ended?". */
+  askEnd: boolean;
+  /** Ongoing past the usual length + AUTO_CLOSE_GRACE_DAYS: the user almost
    *  certainly forgot to end it, so "ended today" would be wrong. */
   overdue: boolean;
   /** The end date was filled in by the server, not entered by the user. */
@@ -348,6 +353,7 @@ export function pickCurrentPeriod(periods: any[] | undefined, today: string): Cu
   const latest = [...periods].sort((a, b) => (a.start_date < b.start_date ? 1 : -1))[0];
   if (!latest || latest.start_date > today) {return null;}
   const dayNumber = daysBetween(latest.start_date, today) + 1;
+  const usualLength = usualLengthOf(periods);
   if (!latest.end_date) {
     return {
       ...latest,
@@ -355,7 +361,9 @@ export function pickCurrentPeriod(periods: any[] | undefined, today: string): Cu
       state: 'ongoing',
       dayNumber,
       daysSinceEnd: 0,
-      overdue: dayNumber > AUTO_CLOSE_AFTER_DAYS,
+      usualLength,
+      askEnd: dayNumber >= usualLength && dayNumber <= usualLength + AUTO_CLOSE_GRACE_DAYS,
+      overdue: dayNumber > usualLength + AUTO_CLOSE_GRACE_DAYS,
       endEstimated: false,
     };
   }
@@ -365,6 +373,8 @@ export function pickCurrentPeriod(periods: any[] | undefined, today: string): Cu
     state: daysSinceEnd <= RECENT_DAYS ? 'recent' : 'past',
     dayNumber,
     daysSinceEnd,
+    usualLength,
+    askEnd: false,
     overdue: false,
     endEstimated: latest.end_date_estimated === true,
   };
@@ -373,10 +383,20 @@ export function pickCurrentPeriod(periods: any[] | undefined, today: string): Cu
 // ── Ending a period the user left open ───────────────────────────────────────
 
 /**
- * Mirrors the backend's AUTO_CLOSE_AFTER_DAYS: a period open this many days
- * is ended by the server with an estimated date (the user's usual length).
+ * Mirrors the backend's AUTO_CLOSE_GRACE_DAYS. Everything about an open period
+ * follows the user's USUAL length (declared in the profile until there are
+ * records, then their average; the server sends it as usual_period_length):
+ * from the usual last day the app asks whether it ended, and this many days
+ * later the server ends it. Usual 5: asked on days 5-7, closed on day 8.
  */
-export const AUTO_CLOSE_AFTER_DAYS = 8;
+export const AUTO_CLOSE_GRACE_DAYS = 2;
+
+/** The user's usual length: the server's value, else from the records here. */
+export function usualLengthOf(periods: any[] | undefined): number {
+  const fromServer = (periods ?? []).find((p) => typeof p?.usual_period_length === 'number')
+    ?.usual_period_length;
+  return typeof fromServer === 'number' && fromServer > 0 ? fromServer : typicalPeriodLength(periods);
+}
 
 export interface OpenPeriodEndRange {
   /** Earliest allowed end: the period's own start (a 1-day period is valid). */
@@ -461,13 +481,14 @@ export function typicalPeriodLength(periods: any[] | undefined): number {
 
 /**
  * The end to suggest when an overlapping period is shortened so a new one can
- * start: its recorded end when that is a plausible length (the range clamps it
- * before the new start), otherwise its start + the user's usual length, so a
- * period wrongly ended weeks later is not kept weeks long.
+ * start: its recorded end when that is within the user's usual length + grace
+ * (the range clamps it before the new start), otherwise its start + the usual
+ * length, so a period wrongly ended weeks later is not kept weeks long.
  */
 export function suggestedEndForOverlap(conflict: OverlapConflict, periods: any[] | undefined): string {
-  if (conflict.end && daysBetween(conflict.start, conflict.end) + 1 <= AUTO_CLOSE_AFTER_DAYS) {
+  const usual = usualLengthOf(periods);
+  if (conflict.end && daysBetween(conflict.start, conflict.end) + 1 <= usual + AUTO_CLOSE_GRACE_DAYS) {
     return conflict.end;
   }
-  return addDays(conflict.start, typicalPeriodLength(periods) - 1);
+  return addDays(conflict.start, usual - 1);
 }

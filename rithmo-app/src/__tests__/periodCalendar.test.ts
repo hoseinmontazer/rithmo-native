@@ -11,12 +11,13 @@ import {
   hasPeriodChanges,
   mapPeriodError,
   periodDraftFromRecord,
-  AUTO_CLOSE_AFTER_DAYS,
+  AUTO_CLOSE_GRACE_DAYS,
   endRangeForOpenPeriod,
   overlapConflictFrom,
   pickCurrentPeriod,
   suggestedEndForOverlap,
   typicalPeriodLength,
+  usualLengthOf,
   periodLengthDays,
   validatePeriodDraft,
 } from '@utils/periodCalendar';
@@ -291,12 +292,25 @@ describe('a period the user forgot to end', () => {
     id, start_date: start, end_date: end, ...extra,
   });
 
-  it('is "overdue" only after AUTO_CLOSE_AFTER_DAYS days, so Home never shows day 74', () => {
-    expect(AUTO_CLOSE_AFTER_DAYS).toBe(8);
-    expect(pickCurrentPeriod([mk(1, '2026-10-16', null)], TODAY)!.overdue).toBe(false); // day 8
-    const late = pickCurrentPeriod([mk(1, '2026-10-15', null)], TODAY)!; // day 9
-    expect(late.overdue).toBe(true);
-    expect(pickCurrentPeriod([mk(1, '2026-08-11', null)], TODAY)!.overdue).toBe(true); // day 74
+  it('follows the usual length: asks from the usual last day, overdue after the grace days', () => {
+    expect(AUTO_CLOSE_GRACE_DAYS).toBe(2);
+    // usual 5 (server value): day 4 nothing, days 5-7 ask, day 8 overdue
+    const at = (start: string) => pickCurrentPeriod([mk(1, start, null, { usual_period_length: 5 })], TODAY)!;
+    expect(at('2026-10-20')).toMatchObject({ dayNumber: 4, askEnd: false, overdue: false });
+    expect(at('2026-10-19')).toMatchObject({ dayNumber: 5, askEnd: true, overdue: false });
+    expect(at('2026-10-17')).toMatchObject({ dayNumber: 7, askEnd: true, overdue: false });
+    expect(at('2026-10-16')).toMatchObject({ dayNumber: 8, askEnd: false, overdue: true });
+    expect(at('2026-08-11').overdue).toBe(true); // day 74
+  });
+
+  it('a user whose periods run 7 days is not hurried', () => {
+    const v = pickCurrentPeriod([mk(1, '2026-10-16', null, { usual_period_length: 7 })], TODAY)!;
+    expect(v).toMatchObject({ dayNumber: 8, askEnd: true, overdue: false, usualLength: 7 });
+  });
+
+  it('uses the server usual length, else the records here', () => {
+    expect(usualLengthOf([{ start_date: '2026-06-01', end_date: '2026-06-04', usual_period_length: 6 }])).toBe(6);
+    expect(usualLengthOf([{ start_date: '2026-06-01', end_date: '2026-06-04' }])).toBe(4);
   });
 
   it('marks an end the server estimated', () => {

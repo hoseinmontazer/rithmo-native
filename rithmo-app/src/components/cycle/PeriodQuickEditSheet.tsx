@@ -33,11 +33,11 @@ import { useTheme } from '@hooks/useTheme';
 import { Button, Icon } from '@components/ui';
 import { usePatchPeriod } from '@hooks/queries/usePeriods';
 import { useToast } from '../../context/ToastContext';
-import { daysBetween, todayISO } from '@utils/dateUtils';
+import { addDays, daysBetween, todayISO } from '@utils/dateUtils';
 import { faDate, faDateShort, faWeekday } from '@utils/persian';
 import { JalaliDatePicker } from './JalaliDatePicker';
 import {
-  AUTO_CLOSE_AFTER_DAYS,
+  AUTO_CLOSE_GRACE_DAYS,
   buildPeriodPatch,
   describePeriodSpan,
   endRangeForOpenPeriod,
@@ -58,18 +58,31 @@ export interface QuickEditPeriod {
   /** The backend's predicted last day, used to suggest an end for an open
    *  period the user forgot to end. */
   predicted_end_date?: string | null;
+  /** The owner's usual period length (server), for the overdue rule. */
+  usual_period_length?: number | null;
+}
+
+/** The usual length the server sent with this period, else 5. */
+function usualOf(period: QuickEditPeriod): number {
+  return typeof period.usual_period_length === 'number' && period.usual_period_length > 0
+    ? period.usual_period_length
+    : 5;
+}
+
+/** Open past its usual length + grace: the user forgot to end it. */
+function isOverdue(period: QuickEditPeriod, start: string, today: string): boolean {
+  return daysBetween(start, today) + 1 > usualOf(period) + AUTO_CLOSE_GRACE_DAYS;
 }
 
 /**
- * The end to pre-fill when an open period is being ended: today for a period
- * that is still plausibly running, but its usual end once it has been open
- * longer than AUTO_CLOSE_AFTER_DAYS (ending it "today" would save a period
- * weeks long). Null when no end fits.
+ * The end to pre-fill when an open period is being ended: today while it is
+ * still plausibly running, but its usual end once it is overdue (ending it
+ * "today" would save a period weeks long). Null when no end fits.
  */
 function suggestedEnd(period: QuickEditPeriod, start: string, today: string): string | null {
   if (start > today) {return start;}
-  if (daysBetween(start, today) + 1 <= AUTO_CLOSE_AFTER_DAYS) {return today;}
-  return endRangeForOpenPeriod({ start, predictedEnd: period.predicted_end_date, today })?.suggested ?? today;
+  if (!isOverdue(period, start, today)) {return today;}
+  return endRangeForOpenPeriod({ start, predictedEnd: addDays(start, usualOf(period) - 1), today })?.suggested ?? today;
 }
 
 interface Props {
@@ -148,8 +161,7 @@ export function PeriodQuickEditSheet({ visible, period, onClose, onOpenFullEdit 
       // so ending it is one tap; the user can still change it or turn
       // "still ongoing" back on.
       const t = todayISO();
-      const overdue =
-        original.end === null && daysBetween(original.start, t) + 1 > AUTO_CLOSE_AFTER_DAYS;
+      const overdue = original.end === null && !!period && isOverdue(period, original.start, t);
       setDraft(
         overdue && period ? { ...original, end: suggestedEnd(period, original.start, t) } : original,
       );
