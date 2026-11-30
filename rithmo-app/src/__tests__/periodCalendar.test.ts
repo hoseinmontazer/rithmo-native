@@ -11,6 +11,8 @@ import {
   hasPeriodChanges,
   mapPeriodError,
   periodDraftFromRecord,
+  AUTO_CLOSE_AFTER_DAYS,
+  endRangeForOpenPeriod,
   pickCurrentPeriod,
   periodLengthDays,
   validatePeriodDraft,
@@ -278,5 +280,42 @@ describe('pickCurrentPeriod (Home card)', () => {
     expect(before.state).toBe('recent');
     expect(reopened.state).toBe('ongoing');
     expect(reopened.dayNumber).toBe(10);
+  });
+});
+
+describe('a period the user forgot to end', () => {
+  const mk = (id: number, start: string, end: string | null, extra: object = {}) => ({
+    id, start_date: start, end_date: end, ...extra,
+  });
+
+  it('is "overdue" only after AUTO_CLOSE_AFTER_DAYS days, so Home never shows day 74', () => {
+    expect(AUTO_CLOSE_AFTER_DAYS).toBe(8);
+    expect(pickCurrentPeriod([mk(1, '2026-10-16', null)], TODAY)!.overdue).toBe(false); // day 8
+    const late = pickCurrentPeriod([mk(1, '2026-10-15', null)], TODAY)!; // day 9
+    expect(late.overdue).toBe(true);
+    expect(pickCurrentPeriod([mk(1, '2026-08-11', null)], TODAY)!.overdue).toBe(true); // day 74
+  });
+
+  it('marks an end the server estimated', () => {
+    expect(pickCurrentPeriod([mk(1, '2026-10-01', '2026-10-05', { end_date_estimated: true })], TODAY)!.endEstimated).toBe(true);
+    expect(pickCurrentPeriod([mk(1, '2026-10-01', '2026-10-05')], TODAY)!.endEstimated).toBe(false);
+  });
+
+  it('suggests the usual end, not today, and never overlaps the new period', () => {
+    // Open since 11 Aug (day 74); a new period logged today.
+    const r = endRangeForOpenPeriod({
+      start: '2026-08-11', predictedEnd: '2026-08-15', nextStart: TODAY, today: TODAY,
+    })!;
+    expect(r).toEqual({ min: '2026-08-11', max: '2026-10-22', suggested: '2026-08-15' });
+  });
+
+  it('keeps the suggestion before a close new start, and falls back to start + 4', () => {
+    expect(endRangeForOpenPeriod({ start: '2026-10-18', nextStart: '2026-10-21', today: TODAY }))
+      .toEqual({ min: '2026-10-18', max: '2026-10-20', suggested: '2026-10-20' });
+    expect(endRangeForOpenPeriod({ start: '2026-10-01', today: TODAY })!.suggested).toBe('2026-10-05');
+  });
+
+  it('offers nothing when the new start is not after the open period', () => {
+    expect(endRangeForOpenPeriod({ start: '2026-10-20', nextStart: '2026-10-20', today: TODAY })).toBeNull();
   });
 });

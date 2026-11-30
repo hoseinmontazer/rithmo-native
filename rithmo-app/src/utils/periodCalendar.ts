@@ -15,7 +15,7 @@
  * buildCycleDateMap, and the backend stays authoritative for validation.
  */
 import type { DayInfo } from '@utils/cycleDayMap';
-import { daysBetween } from '@utils/dateUtils';
+import { addDays, daysBetween } from '@utils/dateUtils';
 import { faDateShort, toFa } from '@utils/persian';
 
 // ── Day description ──────────────────────────────────────────────────────────
@@ -330,6 +330,11 @@ export interface CurrentPeriodView {
   dayNumber: number;
   /** Whole days since the recorded end (0 while ongoing). */
   daysSinceEnd: number;
+  /** Ongoing for more than AUTO_CLOSE_AFTER_DAYS days: the user almost
+   *  certainly forgot to end it, so "ended today" would be wrong. */
+  overdue: boolean;
+  /** The end date was filled in by the server, not entered by the user. */
+  endEstimated: boolean;
 }
 
 /**
@@ -344,7 +349,15 @@ export function pickCurrentPeriod(periods: any[] | undefined, today: string): Cu
   if (!latest || latest.start_date > today) {return null;}
   const dayNumber = daysBetween(latest.start_date, today) + 1;
   if (!latest.end_date) {
-    return { ...latest, end_date: null, state: 'ongoing', dayNumber, daysSinceEnd: 0 };
+    return {
+      ...latest,
+      end_date: null,
+      state: 'ongoing',
+      dayNumber,
+      daysSinceEnd: 0,
+      overdue: dayNumber > AUTO_CLOSE_AFTER_DAYS,
+      endEstimated: false,
+    };
   }
   const daysSinceEnd = Math.max(daysBetween(latest.end_date, today), 0);
   return {
@@ -352,7 +365,51 @@ export function pickCurrentPeriod(periods: any[] | undefined, today: string): Cu
     state: daysSinceEnd <= RECENT_DAYS ? 'recent' : 'past',
     dayNumber,
     daysSinceEnd,
+    overdue: false,
+    endEstimated: latest.end_date_estimated === true,
   };
+}
+
+// ── Ending a period the user left open ───────────────────────────────────────
+
+/**
+ * Mirrors the backend's AUTO_CLOSE_AFTER_DAYS: a period open this many days
+ * is ended by the server with an estimated date (the user's usual length).
+ */
+export const AUTO_CLOSE_AFTER_DAYS = 8;
+
+export interface OpenPeriodEndRange {
+  /** Earliest allowed end: the period's own start (a 1-day period is valid). */
+  min: string;
+  /** Latest allowed end: today, and the day before the new period, if any. */
+  max: string;
+  /** Pre-selected end: the predicted end of that period, kept in range. */
+  suggested: string;
+}
+
+/**
+ * Which end dates make sense for an open period that is being closed, usually
+ * because a new one is being logged. The end must stay before the new start or
+ * the new period is refused as overlapping, and the suggestion is the period's
+ * usual end, not "today": a forgotten period ended today would be weeks long.
+ * Null when no end fits (the new start is on or before the open period's).
+ */
+export function endRangeForOpenPeriod(args: {
+  start: string;
+  predictedEnd?: string | null;
+  nextStart?: string | null;
+  today: string;
+}): OpenPeriodEndRange | null {
+  const { start, predictedEnd, nextStart, today } = args;
+  let max = today;
+  if (nextStart) {
+    const dayBefore = addDays(nextStart, -1);
+    if (dayBefore < max) {max = dayBefore;}
+  }
+  if (max < start) {return null;}
+  let suggested = predictedEnd && predictedEnd >= start ? predictedEnd : addDays(start, 4);
+  if (suggested > max) {suggested = max;}
+  return { min: start, max, suggested };
 }
 
 /**

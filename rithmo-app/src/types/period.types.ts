@@ -2,6 +2,9 @@ export interface Period {
   id: number;
   start_date: string;
   end_date: string | null;
+  /** True when the server filled in end_date because the period was left
+   *  open too long; the user can still correct it. */
+  end_date_estimated?: boolean;
   predicted_end_date?: string | null;
   next_period_start_date?: string | null;
   /** Backend-computed ovulation estimate for the cycle AFTER this period
