@@ -44,6 +44,9 @@ const TARGET_ROUTES: Record<NotificationTarget, { tab: string; params?: Record<s
   // Same route name for both roles (HomeStack picks PartnerHome vs Home by
   // role), so an owner simply lands on their own Home.
   partner_home: { tab: 'HomeTab', params: { screen: 'Home' } },
+  // Owner-only by type (period notifications). Home's current-period card
+  // carries the "has it ended?" prompt and the end buttons.
+  cycle_home: { tab: 'HomeTab', params: { screen: 'Home' } },
 };
 
 let pendingTarget: NotificationTarget | null = null;

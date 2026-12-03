@@ -22,6 +22,12 @@ describe('resolveNotificationTarget', () => {
     expect(resolveNotificationTarget({ notification_type: 'wellness_reminder' })).toBe('adaptive_checkin');
   });
 
+  it('period notifications land on Home, where the end prompt lives', () => {
+    expect(resolveNotificationTarget({ notification_type: 'period_reminder', related_type: 'period' })).toBe('cycle_home');
+    expect(resolveNotificationTarget({ notification_type: 'period_reminder', related_type: 'period', target: '' })).toBe('cycle_home');
+    expect(resolveNotificationTarget({ notification_type: 'period_reminder' })).toBeNull();
+  });
+
   it('everything else is null', () => {
     expect(resolveNotificationTarget({ notification_type: 'system' })).toBeNull();
     expect(resolveNotificationTarget({ notification_type: 'partner_message' })).toBeNull();

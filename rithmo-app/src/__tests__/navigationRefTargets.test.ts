@@ -17,7 +17,7 @@ jest.mock('@react-navigation/native', () => ({
 type FakeRef = { ready: boolean; routeNames: string[] | undefined; navigate: jest.Mock };
 type Mod = {
   navigationRef: FakeRef;
-  navigateToNotificationTarget: (t: 'partner_home' | 'messages' | 'adaptive_checkin' | null) => void;
+  navigateToNotificationTarget: (t: 'partner_home' | 'messages' | 'adaptive_checkin' | 'cycle_home' | null) => void;
   onNavigationContainerReady: () => void;
   onMainNavigatorReady: () => void;
 };
@@ -57,6 +57,21 @@ describe('messages target', () => {
     m.onMainNavigatorReady();
     jest.runAllTimers();
     expect(m.navigationRef.navigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('cycle_home target', () => {
+  it('navigates an owner to HomeTab > Home, including from a cold start', () => {
+    const m = load();
+    m.navigateToNotificationTarget('cycle_home');
+    m.onNavigationContainerReady();
+    expect(m.navigationRef.navigate).not.toHaveBeenCalled();
+    m.navigationRef.ready = true;
+    m.navigationRef.routeNames = OWNER_TABS;
+    m.onMainNavigatorReady();
+    jest.runAllTimers();
+    expect(m.navigationRef.navigate).toHaveBeenCalledTimes(1);
+    expect(m.navigationRef.navigate).toHaveBeenCalledWith('HomeTab', { screen: 'Home' });
   });
 });
 

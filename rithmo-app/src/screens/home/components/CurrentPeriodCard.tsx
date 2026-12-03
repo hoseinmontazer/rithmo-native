@@ -7,8 +7,10 @@
  * "edit dates" action). Dates are edited in a small sheet, not a separate
  * form. Renders nothing only when no period has been recorded.
  */
-import React, { memo, useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { memo, useEffect, useMemo, useState } from 'react';
+import { Modal, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '@hooks/useTheme';
 import { Button, Icon } from '@components/ui';
@@ -16,20 +18,62 @@ import { PeriodQuickEditSheet } from '@components/cycle/PeriodQuickEditSheet';
 import { usePatchPeriod, usePeriods } from '@hooks/queries/usePeriods';
 import { useToast } from '../../../context/ToastContext';
 import { todayISO } from '@utils/dateUtils';
-import { toFa } from '@utils/persian';
-import { describePeriodSpan, mapPeriodError, pickCurrentPeriod } from '@utils/periodCalendar';
+import { faDateShort, toFa } from '@utils/persian';
+import {
+  describePeriodSpan,
+  mapPeriodError,
+  periodEndPromptKey,
+  pickCurrentPeriod,
+  shouldPromptPeriodEnd,
+} from '@utils/periodCalendar';
 
-export const CurrentPeriodCard = memo(function CurrentPeriodCard() {
+interface Props {
+  /** Render only while a period is in progress (Home); otherwise the latest
+   *  period is always shown. */
+  onlyOngoing?: boolean;
+}
+
+/**
+ * Home: while a period is open on or after its usual last day (or was
+ * forgotten), the card opens a pop-up by itself the first time the app is
+ * opened that day, so the user is asked without looking for it. Any answer,
+ * including "still going", keeps it closed until the next day.
+ */
+export const CurrentPeriodCard = memo(function CurrentPeriodCard({ onlyOngoing = false }: Props) {
   const { colors, spacing, typography, borderRadius } = useTheme();
   const navigation = useNavigation<any>();
   const toast = useToast();
   const { data: periods } = usePeriods();
   const patch = usePatchPeriod();
   const [editing, setEditing] = useState(false);
+  const [prompting, setPrompting] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const today = todayISO();
   const current = useMemo(() => pickCurrentPeriod(periods as any[] | undefined, today), [periods, today]);
+
+  const currentId = current?.id ?? null;
+  const due = !!current && current.state === 'ongoing' && (current.askEnd || current.overdue);
+  useEffect(() => {
+    if (!due || currentId === null) {return;}
+    let alive = true;
+    AsyncStorage.getItem(periodEndPromptKey(currentId))
+      .catch(() => null)
+      .then((answeredOn) => {
+        if (alive && shouldPromptPeriodEnd(current, answeredOn ?? null, today)) {setPrompting(true);}
+      });
+    return () => { alive = false; };
+    // `current` is derived from these; re-check only when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [due, currentId, today]);
+
   if (!current) {return null;}
+  if (onlyOngoing && current.state !== 'ongoing') {return null;}
+
+  const answerPrompt = () => {
+    setPrompting(false);
+    AsyncStorage.setItem(periodEndPromptKey(current.id), today).catch(() => undefined);
+  };
 
   const ongoing = current.state === 'ongoing';
 
@@ -131,6 +175,73 @@ export const CurrentPeriodCard = memo(function CurrentPeriodCard() {
         </View>
       </View>
 
+      <Modal visible={prompting} transparent animationType="fade" onRequestClose={answerPrompt}>
+        <TouchableWithoutFeedback onPress={answerPrompt} accessible={false}>
+          <View style={[styles.backdrop, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
+        </TouchableWithoutFeedback>
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: borderRadius.xl,
+              borderTopRightRadius: borderRadius.xl,
+              padding: spacing[5],
+              paddingBottom: spacing[5] + insets.bottom,
+            },
+          ]}
+          accessibilityViewIsModal
+        >
+          <View style={[styles.swatchLg, { backgroundColor: colors.menstrual }]} />
+          <Text
+            style={[styles.title, { color: colors.textPrimary, fontSize: typography.lg, marginTop: spacing[3] }]}
+            accessibilityRole="header"
+          >
+            {overdue ? 'پایان دوره‌ات ثبت نشده' : 'دوره‌ات تمام شده؟'}
+          </Text>
+          <Text style={{ color: colors.textSecondary, fontSize: typography.sm, marginTop: spacing[2], lineHeight: 22 }}>
+            {overdue
+              ? `دوره‌ای که ${faDateShort(current.start_date)} شروع شد هنوز باز است. روزی را که تمام شد انتخاب کن تا پیش‌بینی‌ها درست بمانند.`
+              : `امروز روز ${toFa(current.dayNumber)} دوره‌ات است و دوره‌هایت معمولاً ${toFa(current.usualLength)} روز طول می‌کشد.`}
+          </Text>
+          <View style={{ marginTop: spacing[4], gap: spacing[2] }}>
+            {overdue ? (
+              <Button
+                label="انتخاب روز پایان"
+                onPress={() => { answerPrompt(); setEditing(true); }}
+                size="md"
+                fullWidth
+              />
+            ) : (
+              <>
+                <Button
+                  label="بله، امروز تمام شد"
+                  onPress={() => { answerPrompt(); endToday(); }}
+                  loading={patch.isPending}
+                  disabled={patch.isPending}
+                  size="md"
+                  fullWidth
+                />
+                <Button
+                  label="زودتر تمام شد، روزش را انتخاب می‌کنم"
+                  onPress={() => { answerPrompt(); setEditing(true); }}
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                />
+              </>
+            )}
+            <Button
+              label={overdue ? 'بعداً' : 'نه، هنوز ادامه دارد'}
+              onPress={answerPrompt}
+              variant="ghost"
+              size="md"
+              fullWidth
+            />
+          </View>
+        </View>
+      </Modal>
+
       <PeriodQuickEditSheet
         visible={editing}
         period={current}
@@ -150,4 +261,7 @@ const styles = StyleSheet.create({
   editHint: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   title: { fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 12 },
+  backdrop: { ...StyleSheet.absoluteFillObject },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  swatchLg: { width: 24, height: 24, borderRadius: 12 },
 });

@@ -72,6 +72,7 @@ import { QuickCheckInWidget } from './components/QuickCheckInWidget';
 import { DailyCheckInCard } from './components/DailyCheckInCard';
 import { SupportReceiptCard } from './components/SupportReceiptCard';
 import { TodayRecordedCard } from './components/TodayRecordedCard';
+import { CurrentPeriodCard } from './components/CurrentPeriodCard';
 import { visibleActions } from './visibleActions';
 import type { QuickLogFocus } from '../wellness/quickLogFocus';
 
@@ -324,6 +325,10 @@ export default function HomeScreen() {
                 recorded today, in words (renders nothing otherwise).
                 Placed directly under the hero so the answer is on screen
                 without scrolling. */}
+            {/* While a period is in progress: its day, "ended today" in one
+                tap, and on the usual last days a pop-up that asks whether it
+                has ended (renders nothing otherwise, or while pregnant). */}
+            {!pregnancy?.has_active_pregnancy ? <CurrentPeriodCard onlyOngoing /> : null}
             <TodayRecordedCard
               values={state?.today_values}
               symptoms={state?.today_symptoms}
