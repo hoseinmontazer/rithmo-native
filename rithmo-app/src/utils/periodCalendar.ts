@@ -492,3 +492,25 @@ export function suggestedEndForOverlap(conflict: OverlapConflict, periods: any[]
   }
   return addDays(conflict.start, usual - 1);
 }
+
+/**
+ * Whether Home should open the "has your period ended?" pop-up by itself.
+ *
+ * Only for an ongoing period that is due (askEnd) or forgotten (overdue), and
+ * at most once a day per period: `answeredOn` is the date the user last
+ * answered or dismissed it for this period (null when never).
+ */
+export function shouldPromptPeriodEnd(
+  current: CurrentPeriodView | null,
+  answeredOn: string | null,
+  today: string,
+): boolean {
+  if (!current || current.state !== 'ongoing') {return false;}
+  if (!current.askEnd && !current.overdue) {return false;}
+  return answeredOn !== today;
+}
+
+/** Storage key for the pop-up's last answer, per period. */
+export function periodEndPromptKey(periodId: number): string {
+  return `period_end_prompt_answered:${periodId}`;
+}

@@ -9,7 +9,7 @@
  * is derived from `notification_type` + `related_type`. Pure and dependency
  * free so it is trivially testable.
  */
-export type NotificationTarget = 'partner_home' | 'messages' | 'adaptive_checkin';
+export type NotificationTarget = 'partner_home' | 'messages' | 'adaptive_checkin' | 'cycle_home';
 
 export interface NotificationTargetInput {
   notification_type?: string | null;
@@ -33,5 +33,9 @@ export function resolveNotificationTarget(
   if (type === 'partner_message' && relatedType === 'partner') { return 'partner_home'; }
   if (type === 'system' && relatedType === 'partner') { return 'partner_home'; }
   if (type === 'wellness_reminder') { return 'adaptive_checkin'; }
+  // "Has your period ended?", "period end recorded" and the other period
+  // notifications land on Home, whose current-period card asks the question
+  // and has the end buttons, so the user never has to go looking for it.
+  if (type === 'period_reminder' && relatedType === 'period') { return 'cycle_home'; }
   return null;
 }

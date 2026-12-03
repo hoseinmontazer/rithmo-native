@@ -374,3 +374,33 @@ describe('a new period refused as overlapping an earlier one', () => {
     expect(typicalPeriodLength(undefined)).toBe(5);
   });
 });
+
+describe('shouldPromptPeriodEnd', () => {
+  const { shouldPromptPeriodEnd, pickCurrentPeriod } = require('../utils/periodCalendar');
+  const today = '2026-12-02';
+  const open = (start: string) =>
+    pickCurrentPeriod([{ id: 7, start_date: start, end_date: null, usual_period_length: 8 }], today);
+
+  it('asks on the usual last day and the grace days, once a day', () => {
+    const day8 = open('2026-11-25');
+    expect(day8.askEnd).toBe(true);
+    expect(shouldPromptPeriodEnd(day8, null, today)).toBe(true);
+    expect(shouldPromptPeriodEnd(day8, '2026-12-01', today)).toBe(true);
+    expect(shouldPromptPeriodEnd(day8, today, today)).toBe(false);
+  });
+
+  it('asks about a forgotten period too', () => {
+    const day40 = open('2026-10-24');
+    expect(day40.overdue).toBe(true);
+    expect(shouldPromptPeriodEnd(day40, null, today)).toBe(true);
+  });
+
+  it('does not ask early, or about an ended period', () => {
+    expect(shouldPromptPeriodEnd(open('2026-11-30'), null, today)).toBe(false);
+    const ended = pickCurrentPeriod(
+      [{ id: 7, start_date: '2026-11-20', end_date: '2026-11-26', usual_period_length: 8 }], today,
+    );
+    expect(shouldPromptPeriodEnd(ended, null, today)).toBe(false);
+    expect(shouldPromptPeriodEnd(null, null, today)).toBe(false);
+  });
+});
