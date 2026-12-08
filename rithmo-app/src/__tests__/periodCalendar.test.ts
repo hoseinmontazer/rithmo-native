@@ -404,3 +404,15 @@ describe('shouldPromptPeriodEnd', () => {
     expect(shouldPromptPeriodEnd(null, null, today)).toBe(false);
   });
 });
+
+describe('long periods', () => {
+  const { typicalPeriodLength, MAX_PERIOD_DAYS } = require('../utils/periodCalendar');
+  it('a 12-day period counts toward the usual length; a 20-day one does not', () => {
+    expect(MAX_PERIOD_DAYS).toBe(15);
+    expect(typicalPeriodLength([
+      { start_date: '2026-09-01', end_date: '2026-09-12' },
+      { start_date: '2026-10-01', end_date: '2026-10-12' },
+      { start_date: '2026-11-01', end_date: '2026-11-20' },
+    ])).toBe(12);
+  });
+});

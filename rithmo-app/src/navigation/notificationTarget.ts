@@ -31,6 +31,8 @@ export function resolveNotificationTarget(
   }
   if (type === 'partner_message' && relatedType === 'partner_message') { return 'messages'; }
   if (type === 'partner_message' && relatedType === 'partner') { return 'partner_home'; }
+  // "<owner>'s period started / ended" (backend partner_period_events).
+  if (type === 'partner_message' && relatedType === 'partner_period') { return 'partner_home'; }
   if (type === 'system' && relatedType === 'partner') { return 'partner_home'; }
   if (type === 'wellness_reminder') { return 'adaptive_checkin'; }
   // "Has your period ended?", "period end recorded" and the other period

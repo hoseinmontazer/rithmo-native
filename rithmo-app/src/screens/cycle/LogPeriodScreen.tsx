@@ -22,6 +22,7 @@ import {
   overlapConflictFrom,
   suggestedEndForOverlap,
   usualLengthOf,
+  MAX_PERIOD_DAYS,
 } from '@utils/periodCalendar';
 import type { CycleStackParamList } from '@navigation/types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -132,7 +133,7 @@ function CustomDatePickerSheet({
 // Dots drawn for the length summary; more days show as "+n".
 const MAX_DOTS = 12;
 // Longer than this is not a plausible period (the backend's own filter).
-const MAX_PLAUSIBLE_DAYS = 10;
+const MAX_PLAUSIBLE_DAYS = MAX_PERIOD_DAYS;
 
 // ── End Active Period Sheet ──────────────────────────────────────────────────
 // Shown when a new period is logged while an earlier one is still open. The
