@@ -390,6 +390,9 @@ export function pickCurrentPeriod(periods: any[] | undefined, today: string): Cu
  * later the server ends it. Usual 5: asked on days 5-7, closed on day 8.
  */
 export const AUTO_CLOSE_GRACE_DAYS = 2;
+/** Longest plausible period (backend MAX_PERIOD_DURATION): some people bleed
+ *  for up to two weeks; longer is almost always a forgotten end. */
+export const MAX_PERIOD_DAYS = 15;
 
 /** The user's usual length: the server's value, else from the records here. */
 export function usualLengthOf(periods: any[] | undefined): number {
@@ -467,14 +470,15 @@ export function overlapConflictFrom(data: any): OverlapConflict | null {
 
 /**
  * The user's usual period length from their recorded periods (plausible ones
- * only, 2-10 days), rounded; 5 with nothing to go on. Used to suggest an end
+ * only, 2-15 days), rounded; 5 with nothing to go on. Used to suggest an end
  * for a period whose recorded end is clearly wrong.
  */
 export function typicalPeriodLength(periods: any[] | undefined): number {
   const lengths = (periods ?? [])
     .filter((p) => p?.end_date && !p?.end_date_estimated)
     .map((p) => daysBetween(p.start_date, p.end_date) + 1)
-    .filter((n) => n >= 2 && n <= 10);
+    // Same plausibility range as the backend (MAX_PERIOD_DURATION).
+    .filter((n) => n >= 2 && n <= MAX_PERIOD_DAYS);
   if (!lengths.length) {return 5;}
   return Math.round(lengths.reduce((a, b) => a + b, 0) / lengths.length);
 }

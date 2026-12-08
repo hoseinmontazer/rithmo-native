@@ -16,6 +16,7 @@ describe('resolveNotificationTarget', () => {
     expect(resolveNotificationTarget({ notification_type: 'partner_message', related_type: 'partner_message' })).toBe('messages');
     expect(resolveNotificationTarget({ notification_type: 'partner_message', related_type: 'partner' })).toBe('partner_home');
     expect(resolveNotificationTarget({ notification_type: 'system', related_type: 'partner' })).toBe('partner_home');
+    expect(resolveNotificationTarget({ notification_type: 'partner_message', related_type: 'partner_period' })).toBe('partner_home');
   });
 
   it('wellness_reminder routes to the adaptive check-in', () => {
