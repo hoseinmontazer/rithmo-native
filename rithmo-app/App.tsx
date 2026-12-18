@@ -12,7 +12,6 @@ enableFreeze(true);
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@api/queryClient';
 import { RootNavigator } from '@navigation/RootNavigator';
-import { useAuthStore } from '@store/authStore';
 import { useThemeStore, hydrateThemeStore } from '@store/themeStore';
 import { applyGlobalFont } from '@theme/applyGlobalFont';
 import { ErrorBoundary } from '@components/ErrorBoundary';
@@ -51,13 +50,11 @@ getBuildPaymentProvider();
 
 // ── App ───────────────────────────────────────────────────────────────────────
 export default function App() {
-  const initialize  = useAuthStore((s) => s.initialize);
   const { isDark, mode, setMode } = useThemeStore();
 
-  // Bootstrap: restore auth session from secure storage on mount
+  // Bootstrap push listeners on mount (auth initialization lives in RootNavigator
+  // so `/api/auth/users/me/` is not called twice at cold start).
   useEffect(() => {
-    initialize();
-
     // Foreground/background/tap listeners only — safe to register before
     // login, and requesting no permission itself. The actual permission
     // request + token fetch/registration happens in
@@ -73,7 +70,7 @@ export default function App() {
     return () => {
       unsubscribe();
     };
-  }, [initialize]);
+  }, []);
 
   // Keep system theme in sync when mode === 'system'
   useEffect(() => {

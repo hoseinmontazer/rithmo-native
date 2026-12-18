@@ -21,6 +21,7 @@ class MainApplication : Application(), ReactApplication {
               // Packages that cannot be autolinked yet can be added manually here
               add(InstallSourcePackage())
               add(AppInfoPackage())
+              add(LocalReminderPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"
@@ -58,6 +59,10 @@ class MainApplication : Application(), ReactApplication {
     // comparing first launch after `pm clear` against the next launch.
     I18nUtil.instance.allowRTL(applicationContext, true)
     I18nUtil.instance.forceRTL(applicationContext, true)
+
+    // Create the high-importance notification channel before FCM or local
+    // reminders deliver anything on Android 8+.
+    LocalReminderReceiver.ensureReminderChannel(applicationContext)
 
     SoLoader.init(this, false)
     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {

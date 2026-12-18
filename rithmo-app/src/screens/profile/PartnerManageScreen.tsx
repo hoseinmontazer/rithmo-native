@@ -77,7 +77,11 @@ export default function PartnerManageScreen() {
   const handleShare = useCallback(async (code: string) => {
     try {
       await Share.share({
-        message: `به ریتمو بپیوند! با این کد حساب‌های ما را پیوند کن: ${code}`,
+        message:
+          `بیا تو ریتمو همراهم باش!\n` +
+          `اپلیکیشن ریتمو را از کافه‌بازار نصب کن:\n` +
+          `https://cafebazaar.ir/app/com.rithmo\n\n` +
+          `بعد از نصب، این کد دعوت را وارد کن تا حساب‌های ما متصل شوند: ${code}`,
         title: 'دعوت‌نامه‌ی شریک ریتمو',
       });
     } catch {

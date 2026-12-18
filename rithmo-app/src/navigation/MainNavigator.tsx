@@ -341,7 +341,7 @@ export function MainNavigator() {
           tabBarIcon: ({ focused, color }) => (
             <TabItem
               tab="health"
-              label="سلامت جنسی"
+              label="مراقبت"
               focused={focused}
               color={color}
             />

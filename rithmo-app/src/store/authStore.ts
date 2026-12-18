@@ -1,13 +1,14 @@
 import { create } from 'zustand';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { resetIdentityScopedCache } from '@api/queryClient';
+import { hydrateOfflineCache, resetIdentityScopedCache } from '@api/queryClient';
 import { ONBOARDING_ROLE_KEY } from '@hooks/useRole';
 import { authService } from '@api/services/authService';
 import { onSessionExpired } from '@api/client';
 import { isTerminalAuthRejection } from '@api/authErrors';
 import { secureStorage } from '@utils/secureStorage';
 import { deregisterPushTokenBestEffort } from '@utils/pushTokenCleanup';
+import { cancelAllLocalReminders } from '@services/localReminders';
 import type { AuthUser, LoginRequest, StoredTokens } from '@types/auth.types';
 
 interface AuthState {
@@ -92,11 +93,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return;
       }
 
+      // Hydrate offline snapshot for this user immediately so slow or offline
+      // launches show cached calendar/cycle data while getMe() verifies.
+      if (tokens.userId) {
+        await hydrateOfflineCache(String(tokens.userId));
+      }
+
       // Validate token by fetching current user
       const { data: user } = await authService.getMe();
+      const resolvedUserId = String(tokens.userId ?? user.id);
+      if (!tokens.userId) {
+        await hydrateOfflineCache(resolvedUserId);
+      }
       set({
         user,
-        userId: tokens.userId ?? user.id,
+        userId: resolvedUserId,
         isAuthenticated: true,
         sessionVerified: true,
         isInitializing: false,
@@ -166,18 +177,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await secureStorage.saveTokens(tokens);
 
     const { data: user } = await authService.getMe();
+    const resolvedUserId = String(data.user_id ?? user.id);
+    await hydrateOfflineCache(resolvedUserId);
     set({
       user,
-      userId: data.user_id ?? user.id,
+      userId: resolvedUserId,
       isAuthenticated: true,
       sessionVerified: true,
     });
   },
 
   logout: async () => {
-    // While the session is still valid: stop pushes to this device for the
-    // departing account. Best effort and time-boxed; never blocks sign-out.
+    // While the session is still valid: stop pushes and on-device alarms for
+    // the departing account. Best effort and time-boxed; never blocks sign-out.
     await deregisterPushTokenBestEffort();
+    await cancelAllLocalReminders();
     await secureStorage.clearTokens();
     // Everything tied to the departing identity goes with the tokens.
     // See clearIdentityState() for why this is not optional.

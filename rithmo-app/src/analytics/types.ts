@@ -16,8 +16,16 @@
 export type EventName =
   | 'app_opened'
   | 'screen_viewed'
+  | 'auth_register_started'
+  | 'auth_register_succeeded'
+  | 'auth_register_failed'
+  | 'auth_login_succeeded'
+  | 'auth_login_failed'
   | 'onboarding_started'
+  | 'onboarding_step_viewed'
   | 'onboarding_completed'
+  | 'ask_rithmo_opened'
+  | 'app_lock_toggled'
   | 'home_viewed'
   | 'insight_viewed'
   | 'insight_explanation_opened'
@@ -75,11 +83,21 @@ export type PartnerTodayAnalyticsState =
 
 export type NotificationOpenSource = 'list' | 'push';
 
+export type AuthFailureReason = 'validation' | 'credentials' | 'network' | 'server';
+
 export interface EventProps {
   app_opened: { cold_start?: boolean };
   screen_viewed: { route: string };
+  auth_register_started: Record<string, never>;
+  auth_register_succeeded: Record<string, never>;
+  auth_register_failed: { reason: AuthFailureReason };
+  auth_login_succeeded: Record<string, never>;
+  auth_login_failed: { reason: AuthFailureReason };
   onboarding_started: Record<string, never>;
+  onboarding_step_viewed: { step: number };
   onboarding_completed: { role: 'owner' | 'partner'; steps_completed?: number };
+  ask_rithmo_opened: { source: 'home' | 'insights' | 'dashboard' };
+  app_lock_toggled: { enabled: boolean };
 
   home_viewed: {
     learning_mode?: boolean;

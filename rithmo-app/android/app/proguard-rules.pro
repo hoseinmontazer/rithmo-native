@@ -60,3 +60,35 @@
 
 # Vector Icons
 -keep class com.oblador.vectoricons.** { *; }
+
+# Rithmo native modules & BroadcastReceiver
+-keep class com.rithmo.** { *; }
+
+# Cafe Bazaar Poolakey in-app billing
+-keep class ir.cafebazaar.** { *; }
+-keep class com.cafebazaar.** { *; }
+-dontwarn ir.cafebazaar.**
+-dontwarn com.cafebazaar.**
+
+# Firebase & Google Play Services Messaging
+-keep class io.invertase.firebase.** { *; }
+-keep class com.google.firebase.** { *; }
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn com.google.android.gms.**
+
+# Keychain, Device Info, SVG, Screens, WebView, DateTimePicker
+-keep class com.oblador.keychain.** { *; }
+-keep class com.learnium.RNDeviceInfo.** { *; }
+-keep class com.horcrux.svg.** { *; }
+-keep class com.swmansion.rnscreens.** { *; }
+-keep class com.reactnativecommunity.webview.** { *; }
+-keep class com.reactcommunity.rndatetimepicker.** { *; }
+
+# OkHttp / Okio
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

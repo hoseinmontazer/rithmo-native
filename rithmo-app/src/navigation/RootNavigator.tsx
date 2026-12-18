@@ -8,8 +8,8 @@
  *   4. MainNavigator    — main app
  */
 import { describeActiveRoute } from '../analytics/sensitiveRoutes';
-import React, { useEffect, useState } from 'react';
-import { View, ActivityIndicator, Text } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, View, ActivityIndicator, Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { navigationRef, onNavigationContainerReady } from './navigationRef';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,10 +19,13 @@ import { MainNavigator } from './MainNavigator';
 import { useTheme } from '@hooks/useTheme';
 import { useProfile } from '@hooks/queries/useProfile';
 import OnboardingScreen from '@screens/onboarding/OnboardingScreen';
+import { AppLockOverlay } from '@components/AppLockOverlay';
+import { appLock } from '@utils/appLock';
 import { flushAnalytics, setCurrentScreen, track } from '@analytics';
 import { installAnalyticsDevSink } from '@analytics/devSink';
 
 const ONBOARDING_KEY = 'onboarding_complete';
+const RELOCK_GRACE_MS = 15_000;
 
 function SplashFallback() {
   const { colors } = useTheme();
@@ -42,6 +45,36 @@ export function RootNavigator() {
 
   // Track whether onboarding has been completed (null = not yet checked)
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(null);
+  const [locked, setLocked] = useState(false);
+  const backgroundedAtRef = useRef<number | null>(null);
+
+  // Enforce optional PIN lock on cold start and when returning from background.
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLocked(false);
+      return;
+    }
+    appLock.isEnabled().then((enabled) => {
+      if (enabled) { setLocked(true); }
+    }).catch(() => { /* non-fatal */ });
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const sub = AppState?.addEventListener?.('change', (state) => {
+      if (state === 'background') {
+        backgroundedAtRef.current = Date.now();
+      } else if (state === 'active' && isAuthenticated) {
+        const bgAt = backgroundedAtRef.current;
+        backgroundedAtRef.current = null;
+        if (bgAt !== null && Date.now() - bgAt >= RELOCK_GRACE_MS) {
+          appLock.isEnabled().then((enabled) => {
+            if (enabled) { setLocked(true); }
+          }).catch(() => { /* non-fatal */ });
+        }
+      }
+    });
+    return () => { sub?.remove?.(); };
+  }, [isAuthenticated]);
 
   // Analytics: install the dev sink and record the launch once.
   useEffect(() => {
@@ -139,6 +172,11 @@ export function RootNavigator() {
       ) : (
         <MainNavigator />
       )}
+      <AppLockOverlay
+        visible={isAuthenticated && locked}
+        mode="unlock"
+        onSuccess={() => setLocked(false)}
+      />
     </NavigationContainer>
   );
 }

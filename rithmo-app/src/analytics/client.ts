@@ -22,11 +22,20 @@
  * only consumer today is a product question.
  */
 
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { apiClient } from '@api/client';
 import type { AnalyticsEvent, EventName, EventPropValue } from './types';
 
-const APP_VERSION = '1.0.5';
+// Keep app_version automatically aligned with package.json instead of a
+// stale hardcoded literal.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const APP_VERSION: string = (() => {
+  try {
+    return String(require('../../package.json').version || '1.0.0');
+  } catch {
+    return '1.0.0';
+  }
+})();
 
 /** Flush when the buffer reaches this many events… */
 const BATCH_SIZE = 12;
@@ -194,3 +203,11 @@ export function __resetAnalyticsForTests(): void {
   enabled = true;
   listeners.clear();
 }
+
+// Flush buffered events when the app goes to background/inactive so short
+// pre-login sessions (<15s) do not lose their drop-off telemetry.
+AppState?.addEventListener?.('change', (state) => {
+  if (state === 'background' || state === 'inactive') {
+    flush();
+  }
+});

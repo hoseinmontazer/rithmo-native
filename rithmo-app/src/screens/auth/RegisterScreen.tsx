@@ -12,9 +12,11 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@hooks/useTheme';
+import { useAuth } from '@hooks/useAuth';
 import { Button, Input } from '@components/ui';
 import { authService } from '@api/services/authService';
-import { extractErrorMessage } from '@utils/errorHandler';
+import { extractErrorMessage, isNetworkError } from '@utils/errorHandler';
+import { track } from '@analytics';
 import type { AuthScreenProps } from '@navigation/types';
 
 type Props = AuthScreenProps<'Register'>;
@@ -32,6 +34,7 @@ const SEX_OPTIONS: { value: Sex; label: string }[] = [
 export default function RegisterScreen() {
   const navigation = useNavigation<Props['navigation']>();
   const { colors, spacing, typography, borderRadius } = useTheme();
+  const { login } = useAuth();
 
   const [form, setForm] = useState({
     username: '', email: '', password: '', re_password: '', sex: 'female' as Sex,
@@ -48,28 +51,72 @@ export default function RegisterScreen() {
 
   const validate = useCallback((): boolean => {
     const next: Partial<typeof form> = {};
-    if (!form.username.trim())              {next.username    = 'نام کاربری الزامی است';}
-    if (!form.email.trim())                 {next.email       = 'ایمیل الزامی است';}
-    if (!form.password)                     {next.password    = 'رمز عبور الزامی است';}
-    if (form.password.length < 8)           {next.password    = 'حداقل ۸ کاراکتر';}
-    if (form.password !== form.re_password) {next.re_password = 'رمز عبور یکسان نیست';}
+    const cleanUser = form.username.trim();
+    const cleanEmail = form.email.trim();
+    if (!cleanUser) {
+      next.username = 'نام کاربری الزامی است';
+    } else if (/\s/.test(cleanUser)) {
+      next.username = 'نام کاربری نباید فاصله داشته باشد';
+    } else if (!/^[\w.@+-]+$/u.test(cleanUser)) {
+      next.username = 'فقط حروف، عدد و _ . - در نام کاربری مجاز است';
+    }
+    if (!cleanEmail) {
+      next.email = 'ایمیل الزامی است';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      next.email = 'فرمت ایمیل درست نیست';
+    }
+    if (!form.password) {
+      next.password = 'رمز عبور الزامی است';
+    } else if (form.password.length < 8) {
+      next.password = 'رمز عبور باید حداقل ۸ کاراکتر باشد';
+    } else if (/^\d+$/.test(form.password)) {
+      next.password = 'رمز عبور نباید فقط عدد باشد؛ حداقل یک حرف اضافه کن';
+    }
+    if (form.password !== form.re_password) {
+      next.re_password = 'رمز عبور و تکرار آن یکسان نیستند';
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   }, [form]);
 
   const handleRegister = useCallback(async () => {
-    if (!validate()) {return;}
+    track('auth_register_started', {});
+    if (!validate()) {
+      track('auth_register_failed', { reason: 'validation' });
+      return;
+    }
     setRegisterError(null);
     setLoading(true);
+    const payload = {
+      ...form,
+      username: form.username.trim(),
+      email: form.email.trim(),
+    };
     try {
-      await authService.register(form);
-      setRegistered(true);
+      await authService.register(payload);
+      track('auth_register_succeeded', {});
+      // Accounts are active immediately on creation (no email activation gate);
+      // sign in automatically so the user flows straight into onboarding
+      // instead of hitting a dead-end "check your email" screen.
+      try {
+        await login({ username: payload.username, password: payload.password });
+      } catch {
+        // Account exists; fall back cleanly to manual sign-in if auto-login drops.
+        setRegistered(true);
+      }
     } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const reason = isNetworkError(err)
+        ? 'network'
+        : status && status >= 500
+          ? 'server'
+          : 'validation';
+      track('auth_register_failed', { reason });
       setRegisterError(extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [form, validate]);
+  }, [form, validate, login]);
 
   const CARD_RADIUS = borderRadius['3xl'];
 
@@ -126,26 +173,30 @@ export default function RegisterScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Input
-          label="نام کاربری"
+          label="نام کاربری (بدون فاصله)"
+          placeholder="مثلاً sara_98"
           value={form.username}
           onChangeText={v => set('username', v)}
           autoCapitalize="none"
+          autoCorrect={false}
           error={errors.username}
           leftIconName="account-outline"
           containerStyle={{ marginBottom: spacing[4] }}
         />
         <Input
           label="ایمیل"
+          placeholder="example@gmail.com"
           value={form.email}
           onChangeText={v => set('email', v)}
           autoCapitalize="none"
+          autoCorrect={false}
           keyboardType="email-address"
           error={errors.email}
           leftIconName="email-outline"
           containerStyle={{ marginBottom: spacing[4] }}
         />
         <Input
-          label="رمز عبور"
+          label="رمز عبور (حداقل ۸ کاراکتر با حروف و عدد)"
           value={form.password}
           onChangeText={v => set('password', v)}
           isPassword
@@ -219,7 +270,7 @@ export default function RegisterScreen() {
           >
             <Icon name="check-circle-outline" size={20} color={colors.primary} />
             <Text style={{ color: colors.textPrimary, fontSize: typography.sm, marginLeft: spacing[2], flex: 1 }}>
-              حساب کاربری ساخته شد. برای فعال‌سازی، ایمیلت را بررسی کن.
+              حساب کاربری‌ات با موفقیت ساخته شد! حالا می‌توانی وارد شوی.
             </Text>
           </View>
         ) : registerError ? (

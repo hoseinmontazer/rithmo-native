@@ -16,6 +16,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   Alert,
+  Linking,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useRole } from '@hooks/useRole';
@@ -184,6 +185,12 @@ export default function ProfileScreen() {
       { text: 'خروج', style: 'destructive', onPress: logout },
     ]);
   }, [logout]);
+
+  const handleRateOnBazaar = useCallback(() => {
+    Linking.openURL('bazaar://details?id=com.rithmo').catch(() => {
+      Linking.openURL('https://cafebazaar.ir/app/com.rithmo').catch(() => { /* no browser */ });
+    });
+  }, []);
 
   if (isLoading) { return <LoadingState fullScreen />; }
   if (isError)   { return <ErrorState fullScreen error={error} onRetry={refetch} />; }
@@ -602,6 +609,13 @@ export default function ProfileScreen() {
               accentColor={colors.primary}
               onPress={() => navigation.navigate('LogTab' as never, { screen: 'WellnessDashboard' } as never)}
             />
+            <MenuRow
+              icon={PROFILE_ICONS.medications}
+              label="داروها و مکمل‌ها"
+              sub="ثبت و پیگیری داروها و مکمل‌های روزانه"
+              accentColor={colors.follicular}
+              onPress={() => navigation.navigate('LogTab' as never, { screen: 'Medications' } as never)}
+            />
             {/* Optional and private to the owner; nothing else in the app
                 reads it. No status is fetched here, so opening Profile makes
                 no extra request and shows no goal on this screen. */}
@@ -616,8 +630,8 @@ export default function ProfileScreen() {
         )}
         <MenuRow
           icon={PROFILE_ICONS.settings}
-          label="تنظیمات"
-          sub="اعلان‌ها، تم برنامه و ترجیحات"
+          label="تنظیمات و قفل برنامه"
+          sub="اعلان‌ها، قفل رمز ۴ رقمی و تم برنامه"
           accentColor={colors.follicular}
           onPress={() => navigation.navigate('Settings')}
         />
@@ -634,6 +648,13 @@ export default function ProfileScreen() {
           sub="نظرت را بگو؛ نوشتنش اختیاری است"
           accentColor={colors.follicular}
           onPress={() => navigation.navigate('Feedback')}
+        />
+        <MenuRow
+          icon="star-outline"
+          label="امتیاز به ریتمو در کافه‌بازار"
+          sub="اگر ریتمو برایت مفید بوده، با یک نظر حمایتت را نشان بده"
+          accentColor={colors.luteal}
+          onPress={handleRateOnBazaar}
           last
         />
       </Card>

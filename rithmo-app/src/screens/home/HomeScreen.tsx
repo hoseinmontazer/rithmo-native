@@ -43,10 +43,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@hooks/useTheme';
 import { useAuth } from '@hooks/useAuth';
-import { useUnreadNotifications, useUnreadMessages } from '@hooks/queries/useNotifications';
+import { useUnreadNotifications, useUnreadMessages, useNotificationPreferences } from '@hooks/queries/useNotifications';
 import { useProfile } from '@hooks/queries/useProfile';
 import { useToday } from '@hooks/queries/useIntelligence';
 import { usePregnancyStatus } from '@hooks/queries/usePregnancy';
+import { syncLocalReminders } from '@services/localReminders';
 import type { HomeScreenProps } from '@navigation/types';
 import type { GuidedAction, Insight } from '@types/intelligence.types';
 import { textRoles } from '@theme/typography';
@@ -115,8 +116,26 @@ export default function HomeScreen() {
 
   const { data: unreadNotifs } = useUnreadNotifications();
   const { data: unreadMessages } = useUnreadMessages();
+  const { data: notifPrefs } = useNotificationPreferences();
   const { data: pregnancy } = usePregnancyStatus();
   const hasPartner = (profile?.partners?.length ?? 0) > 0;
+
+  // Keep on-device local reminders in sync with the latest predicted period
+  // and user preferences so reminders still fire when FCM is unavailable.
+  useEffect(() => {
+    if (!today) { return; }
+    syncLocalReminders({
+      predictedNextPeriodISO: today.state?.cycle?.predicted_next_period ?? null,
+      isPregnant: Boolean(pregnancy?.has_active_pregnancy),
+      periodReminderEnabled: notifPrefs?.push_period_reminder ?? true,
+      dailyCheckInReminderEnabled: notifPrefs?.push_wellness_reminder ?? false,
+    }).catch(() => { /* best-effort */ });
+  }, [
+    today,
+    pregnancy?.has_active_pregnancy,
+    notifPrefs?.push_period_reminder,
+    notifPrefs?.push_wellness_reminder,
+  ]);
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -173,6 +192,10 @@ export default function HomeScreen() {
   }, [navigation]);
   const goToCycle = useCallback(() => navigation.navigate('CycleTab' as any), [navigation]);
   const goToInsights = useCallback(() => navigation.navigate('InsightsTab' as any), [navigation]);
+  const goToAskRithmo = useCallback(() => {
+    track('ask_rithmo_opened', { source: 'home' });
+    navigation.navigate('InsightsTab' as any, { screen: 'AskRithmo' } as any);
+  }, [navigation]);
   const goToNotifications = useCallback(() => navigation.navigate('Notifications'), [navigation]);
   const goToMessages = useCallback(() => {
     navigation.navigate('ProfileTab' as any, { screen: 'PartnerMessages' } as any);
@@ -352,6 +375,36 @@ export default function HomeScreen() {
             {/* P3: the owner's ONE small receipt of a partner's gesture.
                 Renders nothing unless one exists (not a feed). */}
             <SupportReceiptCard />
+            {/* Direct Day-1 entry into Rithmo's AI assistant (free for everyone). */}
+            <TouchableOpacity
+              onPress={goToAskRithmo}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="از ریتمو بپرس — دستیار هوشمند چرخه و علائم"
+              style={[
+                styles.askCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.primaryLight,
+                  borderRadius: borderRadius.xl,
+                  padding: spacing[4],
+                  marginTop: spacing[4],
+                },
+              ]}
+            >
+              <View style={[styles.askIconWrap, { backgroundColor: colors.primaryLighter, borderRadius: borderRadius.pill }]}>
+                <Icon name="creation" size={20} color={colors.primaryDark} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.textPrimary, fontSize: textRoles.bodyCompact.fontSize, fontWeight: '700' }}>
+                  از ریتمو بپرس
+                </Text>
+                <Text style={{ color: colors.textSecondary, fontSize: textRoles.label.fontSize, marginTop: 2 }}>
+                  سؤالت را درباره چرخه، علائم و بدنت بپرس
+                </Text>
+              </View>
+              <Icon name="chevron-left" size={20} color={colors.primary} />
+            </TouchableOpacity>
           </View>
         )}
 
@@ -511,5 +564,17 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: 4,
     marginTop: 8,
+  },
+  askCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    gap: 12,
+  },
+  askIconWrap: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

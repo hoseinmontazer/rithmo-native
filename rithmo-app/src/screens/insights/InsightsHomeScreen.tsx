@@ -320,6 +320,54 @@ export default function InsightsHomeScreen() {
               <StatTile label="طول چرخه" value={toFa(Math.round(avgCycle))} sub="روز" accent={colors.luteal} />
             )}
           </View>
+
+          {/* Direct shortcuts to Ask Rithmo & Doctor Report so Day-1 users
+              find flagship AI features immediately without digging 3 taps deep. */}
+          <View style={[styles.quickAiRow, { marginTop: spacing[4], gap: spacing[2] }]}>
+            <TouchableOpacity
+              onPress={() => {
+                track('ask_rithmo_opened', { source: 'insights' });
+                navigation.navigate('AskRithmo');
+              }}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="از ریتمو بپرس"
+              style={[
+                styles.quickAiBtn,
+                {
+                  backgroundColor: colors.primaryLighter,
+                  borderColor: colors.primaryLight,
+                  borderRadius: 14,
+                  padding: spacing[3],
+                },
+              ]}
+            >
+              <Icon name="creation" size={18} color={colors.primaryDark} />
+              <Text style={{ color: colors.primaryDark, fontSize: typography.sm, fontWeight: '700' }}>
+                از ریتمو بپرس
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('DoctorHealthReport')}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="گزارش برای پزشک"
+              style={[
+                styles.quickAiBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderRadius: 14,
+                  padding: spacing[3],
+                },
+              ]}
+            >
+              <Icon name="file-document-outline" size={18} color={colors.primary} />
+              <Text style={{ color: colors.textPrimary, fontSize: typography.sm, fontWeight: '700' }}>
+                گزارش پزشک
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* ══ INSIGHTS ═════════════════════════════════════════════════ */}
@@ -691,6 +739,18 @@ const styles = StyleSheet.create({
   },
   statRow: {
     flexDirection: 'row',
+  },
+  quickAiRow: {
+    flexDirection: 'row',
+  },
+  quickAiBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
 
   patternCardWrap: {},

@@ -29,6 +29,17 @@ const KNOWN_MESSAGES: Array<[RegExp, string]> = [
   // djoser / simplejwt credential failures.
   [/no active account/i, 'نام کاربری یا رمز عبور درست نیست.'],
   [/unable to log in|invalid credentials/i, 'نام کاربری یا رمز عبور درست نیست.'],
+  // Django / DRF registration & account validation messages (never swallow into generic).
+  [/user with that username already exists/i, 'این نام کاربری قبلاً انتخاب شده است. نام دیگری امتحان کن.'],
+  [/enter a valid username/i, 'نام کاربری نباید فاصله داشته باشد (فقط حروف، عدد و _ . - مجاز است).'],
+  [/enter a valid email/i, 'فرمت ایمیل درست نیست.'],
+  [/password is too common/i, 'این رمز عبور خیلی رایج است. رمز متفاوت‌تری انتخاب کن.'],
+  [/password is entirely numeric/i, 'رمز عبور نباید فقط عدد باشد؛ حداقل یک حرف هم اضافه کن.'],
+  [/password is too similar/i, 'رمز عبور خیلی شبیه نام کاربری یا ایمیلت است. رمز دیگری انتخاب کن.'],
+  [/password is too short|at least 8 characters/i, 'رمز عبور باید حداقل ۸ کاراکتر باشد.'],
+  [/password fields didn't match|passwords don't match/i, 'رمز عبور و تکرار آن یکسان نیستند.'],
+  [/invalid password/i, 'رمز عبور فعلی درست نیست.'],
+  [/this field may not be blank|this field is required/i, 'لطفاً همه‌ی فیلدهای الزامی را پر کن.'],
   [/not found/i, 'موردی پیدا نشد.'],
   // Transport-level.
   [/network error/i, 'اتصال اینترنت برقرار نیست.'],

@@ -37,6 +37,7 @@ import { useCreatePeriod } from '@hooks/queries/usePeriods';
 import { usePatchProfile } from '@hooks/queries/useProfile';
 import { persistOnboardingProfile, type OnboardingRole } from './onboardingProfile';
 import { formatDateISO } from '@utils/dateUtils';
+import { faDate, toFa } from '@utils/persian';
 import { ONBOARDING_ROLE_KEY } from '@hooks/useRole';
 import { track } from '@analytics';
 
@@ -123,21 +124,26 @@ function ProgressDots({ current, total, accent }: { current: number; total: numb
 // ── Period date options ───────────────────────────────────────────────────────
 
 const DAYS_AGO_OPTIONS = [
-  { label: 'امروز',           days: 0 },
-  { label: 'دیروز',           days: 1 },
-  { label: '۲ روز پیش',       days: 2 },
-  { label: '۳ روز پیش',       days: 3 },
-  { label: '۵ روز پیش',       days: 5 },
-  { label: '۷ روز پیش',       days: 7 },
-  { label: '۱۰ روز پیش',      days: 10 },
-  { label: '۱۴ روز پیش',      days: 14 },
-  { label: 'بیشتر از ۲ هفته', days: 21 },
+  { label: 'امروز',       days: 0 },
+  { label: 'دیروز',       days: 1 },
+  { label: '۲ روز پیش',   days: 2 },
+  { label: '۳ روز پیش',   days: 3 },
+  { label: '۵ روز پیش',   days: 5 },
+  { label: '۷ روز پیش',   days: 7 },
+  { label: '۱۰ روز پیش',  days: 10 },
+  { label: '۱۴ روز پیش',  days: 14 },
 ];
 
-function daysAgoToISO(daysAgo: number): string {
+const MAX_EXACT_DAYS_AGO = 60;
+
+function daysAgoDate(daysAgo: number): Date {
   const d = new Date();
   d.setDate(d.getDate() - daysAgo);
-  return formatDateISO(d);
+  return d;
+}
+
+function daysAgoToISO(daysAgo: number): string {
+  return formatDateISO(daysAgoDate(daysAgo));
 }
 
 // ── Main screen ───────────────────────────────────────────────────────────────
@@ -161,7 +167,12 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
   const [regularity, setRegularity] = useState<string | null>(null);
   const [hasSymptoms, setHasSymptoms] = useState<string | null>(null);
   const [periodDaysAgo, setPeriodDaysAgo] = useState<number | null>(null);
+  const [showExactDate, setShowExactDate] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    track('onboarding_step_viewed', { step });
+  }, [step]);
 
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
@@ -175,6 +186,21 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
       Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }).start();
     });
   }, [fadeAnim]);
+
+  const goToPrevStep = useCallback(() => {
+    if (step <= 1) { return; }
+    Animated.timing(fadeAnim, { toValue: 0, duration: 120, useNativeDriver: true }).start(() => {
+      setStep(s => Math.max(1, s - 1));
+      Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    });
+  }, [step, fadeAnim]);
+
+  const adjustExactDaysAgo = useCallback((delta: number) => {
+    setPeriodDaysAgo((prev) => {
+      const base = prev ?? 15;
+      return Math.max(0, Math.min(MAX_EXACT_DAYS_AGO, base + delta));
+    });
+  }, []);
 
   const finish = useCallback(async (finalRole: OnboardingRole, createFirstPeriod: boolean, periodAgo: number | null) => {
     setSaving(true);
@@ -249,9 +275,25 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
-      {/* Progress + Skip */}
+      {/* Progress + Back + Skip */}
       <View style={[styles.topBar, { paddingHorizontal: spacing[5], paddingTop: spacing[4] }]}>
-        <ProgressDots current={step} total={totalSteps} accent={accent} />
+        {step > 1 ? (
+          <TouchableOpacity
+            onPress={goToPrevStep}
+            accessibilityRole="button"
+            accessibilityLabel="مرحله قبلی"
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+          >
+            <Icon name="arrow-right" size={18} color={colors.textSecondary} />
+            <Text style={{ color: colors.textSecondary, fontSize: typography.sm, fontWeight: '500' }}>
+              قبلی
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <ProgressDots current={step} total={totalSteps} accent={accent} />
+        )}
+        {step > 1 ? <ProgressDots current={step} total={totalSteps} accent={accent} /> : null}
         <TouchableOpacity
           onPress={handleSkip}
           accessibilityRole="button"
@@ -423,13 +465,84 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                 {DAYS_AGO_OPTIONS.map(opt => (
                   <OptionItem
                     key={opt.days}
-                    label={opt.label}
+                    label={`${opt.label} (${faDate(daysAgoDate(opt.days), { year: false })})`}
                     icon={opt.days === 0 ? 'calendar-today' : 'calendar-outline'}
-                    selected={periodDaysAgo === opt.days}
-                    onPress={() => setPeriodDaysAgo(opt.days)}
+                    selected={!showExactDate && periodDaysAgo === opt.days}
+                    onPress={() => { setShowExactDate(false); setPeriodDaysAgo(opt.days); }}
                     accent={accent}
                   />
                 ))}
+                <OptionItem
+                  label="انتخاب تاریخ دقیق شمسی"
+                  sub={showExactDate && periodDaysAgo !== null
+                    ? `${faDate(daysAgoDate(periodDaysAgo), { weekday: true, year: true })} (${toFa(periodDaysAgo)} روز پیش)`
+                    : 'برای تاریخ‌های دقیق‌تر یا بیشتر از ۲ هفته قبل'}
+                  icon="calendar-edit"
+                  selected={showExactDate}
+                  onPress={() => {
+                    setShowExactDate(true);
+                    setPeriodDaysAgo((prev) => (prev === null ? 18 : prev));
+                  }}
+                  accent={accent}
+                />
+                {showExactDate && periodDaysAgo !== null ? (
+                  <View
+                    style={[
+                      styles.exactDateCard,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: accent,
+                        borderRadius: borderRadius.xl,
+                        padding: spacing[4],
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: colors.textPrimary, fontSize: typography.base, fontWeight: '700', textAlign: 'center' }}>
+                      {faDate(daysAgoDate(periodDaysAgo), { weekday: true, year: true })}
+                    </Text>
+                    <Text style={{ color: colors.textSecondary, fontSize: typography.xs, textAlign: 'center', marginTop: 4 }}>
+                      {periodDaysAgo === 0 ? 'امروز' : `${toFa(periodDaysAgo)} روز پیش`}
+                    </Text>
+                    <View style={[styles.stepperRow, { marginTop: spacing[3] }]}>
+                      <TouchableOpacity
+                        onPress={() => adjustExactDaysAgo(7)}
+                        disabled={periodDaysAgo >= MAX_EXACT_DAYS_AGO}
+                        accessibilityRole="button"
+                        accessibilityLabel="یک هفته قبل‌تر"
+                        style={[styles.stepperBtn, { backgroundColor: colors.surfaceSecondary, borderRadius: borderRadius.md, opacity: periodDaysAgo >= MAX_EXACT_DAYS_AGO ? 0.4 : 1 }]}
+                      >
+                        <Text style={{ color: colors.textPrimary, fontSize: typography.xs, fontWeight: '600' }}>۷ روز قبل</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => adjustExactDaysAgo(1)}
+                        disabled={periodDaysAgo >= MAX_EXACT_DAYS_AGO}
+                        accessibilityRole="button"
+                        accessibilityLabel="یک روز قبل‌تر"
+                        style={[styles.stepperBtn, { backgroundColor: colors.primaryLighter, borderRadius: borderRadius.md, opacity: periodDaysAgo >= MAX_EXACT_DAYS_AGO ? 0.4 : 1 }]}
+                      >
+                        <Text style={{ color: colors.primary, fontSize: typography.xs, fontWeight: '700' }}>۱ روز قبل</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => adjustExactDaysAgo(-1)}
+                        disabled={periodDaysAgo <= 0}
+                        accessibilityRole="button"
+                        accessibilityLabel="یک روز جلوتر"
+                        style={[styles.stepperBtn, { backgroundColor: colors.primaryLighter, borderRadius: borderRadius.md, opacity: periodDaysAgo <= 0 ? 0.4 : 1 }]}
+                      >
+                        <Text style={{ color: colors.primary, fontSize: typography.xs, fontWeight: '700' }}>۱ روز بعد</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => adjustExactDaysAgo(-7)}
+                        disabled={periodDaysAgo <= 0}
+                        accessibilityRole="button"
+                        accessibilityLabel="یک هفته جلوتر"
+                        style={[styles.stepperBtn, { backgroundColor: colors.surfaceSecondary, borderRadius: borderRadius.md, opacity: periodDaysAgo <= 0 ? 0.4 : 1 }]}
+                      >
+                        <Text style={{ color: colors.textPrimary, fontSize: typography.xs, fontWeight: '600' }}>۷ روز بعد</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : null}
               </View>
               <TouchableOpacity
                 onPress={() => { setPeriodDaysAgo(null); finish('owner', true, null); }}
@@ -548,5 +661,20 @@ const styles = StyleSheet.create({
   },
   nextBtnText: {
     fontWeight: '700',
+  },
+  exactDateCard: {
+    borderWidth: 1.5,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  stepperBtn: {
+    flex: 1,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
   },
 });

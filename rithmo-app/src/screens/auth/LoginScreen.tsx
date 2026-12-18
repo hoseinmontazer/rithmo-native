@@ -16,7 +16,8 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@hooks/useTheme';
 import { useAuth } from '@hooks/useAuth';
 import { Button, Input, GradientBackground } from '@components/ui';
-import { extractErrorMessage } from '@utils/errorHandler';
+import { extractErrorMessage, isNetworkError, isUnauthorizedError } from '@utils/errorHandler';
+import { track } from '@analytics';
 import type { AuthScreenProps } from '@navigation/types';
 
 type Props = AuthScreenProps<'Login'>;
@@ -110,22 +111,34 @@ export default function LoginScreen() {
 
   const validate = useCallback((): boolean => {
     const next: typeof errors = {};
-    if (!username.trim()) {next.username = 'نام کاربری الزامی است';}
+    if (!username.trim()) {next.username = 'نام کاربری یا ایمیل الزامی است';}
     if (!password)        {next.password = 'رمز عبور الزامی است';}
     setErrors(next);
     return Object.keys(next).length === 0;
   }, [username, password]);
 
   const handleLogin = useCallback(async () => {
-    if (!validate()) {return;}
+    if (!validate()) {
+      track('auth_login_failed', { reason: 'validation' });
+      return;
+    }
 
     setLoginError(null);
     setLoading(true);
 
     try {
       await login({ username: username.trim(), password });
-      // Success animation could be added here
+      track('auth_login_succeeded', {});
     } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      const reason = isNetworkError(err)
+        ? 'network'
+        : isUnauthorizedError(err)
+          ? 'credentials'
+          : status && status >= 500
+            ? 'server'
+            : 'validation';
+      track('auth_login_failed', { reason });
       // Shake animation on error
       Animated.sequence([
         Animated.timing(slideAnim, { toValue: -10, duration: 50, useNativeDriver: true }),
@@ -134,7 +147,7 @@ export default function LoginScreen() {
         Animated.timing(slideAnim, { toValue: 0, duration: 50, useNativeDriver: true }),
       ]).start();
 
-      // Password cleared, username kept — the spec's rule for a failed
+      // Password cleared, identifier kept — the spec's rule for a failed
       // attempt ("email is kept"), applied to this app's real identity
       // field.
       setPassword('');
@@ -327,7 +340,7 @@ export default function LoginScreen() {
             },
           ]}
         >
-          خوش برگشتی
+          به ریتمو خوش آمدی
         </Text>
         <Text
           style={[
@@ -340,12 +353,12 @@ export default function LoginScreen() {
             },
           ]}
         >
-          برای ادامه‌ی پیگیری چرخه‌ات وارد شو
+          تقویم پریود، علائم روزانه و هوش مصنوعی — رایگان و بدون تبلیغ
         </Text>
 
         <Input
-          label="نام کاربری"
-          placeholder="نام کاربری"
+          label="نام کاربری یا ایمیل"
+          placeholder="نام کاربری یا ایمیل"
           value={username}
           onChangeText={setUsername}
           autoCapitalize="none"
@@ -432,7 +445,7 @@ export default function LoginScreen() {
         </View>
 
         <Button
-          label="ساخت حساب کاربری"
+          label="ساخت حساب کاربری رایگان"
           onPress={() => navigation.navigate('Register')}
           variant="outline"
           fullWidth
