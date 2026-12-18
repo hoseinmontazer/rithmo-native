@@ -26,6 +26,7 @@ export const navTitles = {
   // Home
   Home: 'خانه',
   Notifications: 'اعلان‌ها',
+  PartnerAskRithmo: 'از ریتمو بپرس',
 
   // Cycle
   CycleAnalysis: 'چرخه من',

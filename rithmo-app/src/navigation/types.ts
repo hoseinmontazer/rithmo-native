@@ -56,6 +56,9 @@ export type HomeStackParamList = {
   // about the owner. Reached only from PartnerHomeScreen's guide card; it has
   // no owner-data dependency, so it is safe for any role to open.
   PartnerGuide:    { section: PartnerGuideSection };
+  // Partner Ask Rithmo: partner-safe Q&A over consent-filtered support context
+  // (DEC-007) and curated knowledge (DEC-011). Backend enforces role & consent.
+  PartnerAskRithmo: { initialQuestion?: string } | undefined;
 };
 
 // ── Cycle Stack ───────────────────────────────────────────────────────────────

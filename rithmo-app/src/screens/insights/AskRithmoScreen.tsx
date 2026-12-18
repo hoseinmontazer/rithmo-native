@@ -36,11 +36,12 @@ import {
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@hooks/useTheme';
+import { useRole } from '@hooks/useRole';
 import { screen } from '@theme/spacing';
 import { Card, Badge, ActionChip, ErrorState } from '@components/ui';
 import { PremiumGate } from '@components/PremiumGate';
 import { useAskRithmo } from '@hooks/queries/useAskRithmo';
-import type { InsightsStackParamList } from '@navigation/types';
+import type { HomeStackParamList, InsightsStackParamList } from '@navigation/types';
 import type { AskRithmoDataSufficiency } from '@types/askRithmo.types';
 
 const MAX_QUESTION_LENGTH = 300;
@@ -52,6 +53,15 @@ const SUGGESTED_PROMPTS = [
   'برای کاهش درد و علائم قبل از پریود چیکار کنم؟',
   'چرا میل جنسی در طول چرخه تغییر می‌کنه؟',
   'امروز برای انرژی و خوابم چه کاری کمک می‌کنه؟',
+];
+
+const PARTNER_SUGGESTED_PROMPTS = [
+  'الان چطور می‌توانم بهتر کنار شریکم باشم و از او حمایت کنم؟',
+  'درباره رابطه جنسی در طول چرخه و روزهای پریود چه چیزهایی را باید بدانم؟',
+  'چرا در بعضی روزهای چرخه میل جنسی تغییر می‌کند و چطور محترمانه برخورد کنم؟',
+  'وقتی شریکم درد پریود یا پی‌ام‌اس دارد چه کارهایی واقعاً کمک می‌کند؟',
+  'اگر هنگام رابطه جنسی احساس درد یا ناراحتی داشت چطور برخورد کنیم؟',
+  'چطور بدون فشار یا قضاوت با شریکم درباره حال‌وهوا و نیازهایش حرف بزنم؟',
 ];
 
 const DATA_SUFFICIENCY_LABELS_FA: Record<string, string> = {
@@ -67,11 +77,15 @@ function dataSufficiencyLabel(value: AskRithmoDataSufficiency): string | null {
 
 export default function AskRithmoScreen() {
   const { colors, spacing, typography, borderRadius } = useTheme();
-  const route = useRoute<RouteProp<InsightsStackParamList, 'AskRithmo'>>();
+  const { isPartner } = useRole();
+  const route = useRoute<
+    RouteProp<InsightsStackParamList, 'AskRithmo'> | RouteProp<HomeStackParamList, 'PartnerAskRithmo'>
+  >();
   const [question, setQuestion] = useState('');
   const [askedQuestion, setAskedQuestion] = useState<string | null>(null);
   const { ask, isLoading, isError, error, response, reset } = useAskRithmo();
   const handledInitialRef = useRef<string | null>(null);
+  const prompts = isPartner ? PARTNER_SUGGESTED_PROMPTS : SUGGESTED_PROMPTS;
 
   const submit = useCallback(
     (text: string) => {
@@ -120,7 +134,7 @@ export default function AskRithmoScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Text style={[styles.title, { color: colors.textPrimary, fontSize: typography.xl }]}>
-            از داده‌های من بپرس
+            {isPartner ? 'از ریتمو بپرس' : 'از داده‌های من بپرس'}
           </Text>
           <Text
             style={{
@@ -128,11 +142,13 @@ export default function AskRithmoScreen() {
               marginTop: 4, marginBottom: spacing[4], lineHeight: 20,
             }}
           >
-            درباره چرخه، علائم، رابطه جنسی، خواب، خلق‌وخو و هر سؤال دیگری درباره بدنت بپرس.
+            {isPartner
+              ? 'درباره همراهی با شریکت، چرخه قاعدگی، رابطه جنسی و هر سؤال دیگری بپرس.'
+              : 'درباره چرخه، علائم، رابطه جنسی، خواب، خلق‌وخو و هر سؤال دیگری درباره بدنت بپرس.'}
           </Text>
 
           <View style={[styles.chipRow, { marginBottom: spacing[4] }]}>
-            {SUGGESTED_PROMPTS.map((prompt) => (
+            {prompts.map((prompt) => (
               <ActionChip
                 key={prompt}
                 label={prompt}
@@ -156,7 +172,7 @@ export default function AskRithmoScreen() {
           {isLoading && (
             <Card elevated={false} rounded="2xl" style={{ padding: spacing[4], marginBottom: spacing[4] }}>
               <Text style={{ color: colors.textSecondary, fontSize: typography.bodySmall }}>
-                در حال بررسی داده‌هایت…
+                {isPartner ? 'در حال آماده‌سازی پاسخ…' : 'در حال بررسی داده‌هایت…'}
               </Text>
             </Card>
           )}

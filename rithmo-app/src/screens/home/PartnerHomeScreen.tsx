@@ -199,6 +199,14 @@ export default function PartnerHomeScreen() {
     () => navigation.navigate('ProfileTab' as never, { screen: 'PartnerMessages' } as never),
     [navigation],
   );
+  const goToPartnerAsk = useCallback(
+    (initialQuestion?: string) =>
+      navigation.navigate(
+        'PartnerAskRithmo' as never,
+        (initialQuestion ? { initialQuestion } : undefined) as never,
+      ),
+    [navigation],
+  );
   /*
    * Greet the partner by name, not by login handle.
    *
@@ -725,6 +733,67 @@ export default function PartnerHomeScreen() {
           </TouchableOpacity>
         )}
 
+        {/* Partner Ask Rithmo: available in EVERY state (even before linking or
+            when sharing is off). The backend enforces partner role & consent
+            (DEC-007) and never exposes raw owner data. */}
+        <View
+          style={[
+            styles.askCardOuter,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.primaryLight,
+              borderRadius: borderRadius.xl,
+              padding: spacing[4],
+              marginBottom: spacing[4],
+            },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={() => goToPartnerAsk()}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="از ریتمو بپرس — راهنمای هوشمند همراهی و سلامت جنسی"
+            style={styles.askCardHeader}
+          >
+            <View style={[styles.askIconWrap, { backgroundColor: colors.primaryLighter, borderRadius: borderRadius.pill }]}>
+              <Icon name="creation" size={20} color={colors.primaryDark} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.textPrimary, fontSize: textRoles.bodyCompact.fontSize, fontWeight: '700' }}>
+                از ریتمو بپرس
+              </Text>
+              <Text style={{ color: colors.textSecondary, fontSize: textRoles.label.fontSize, marginTop: 2 }}>
+                درباره همراهی، چرخه، رابطه جنسی یا هر سؤالی که داری بپرس
+              </Text>
+            </View>
+            <Icon name="chevron-left" size={20} color={colors.primary} />
+          </TouchableOpacity>
+          <View style={styles.askQuickRow}>
+            {[
+              { label: 'الان چطور کنارش باشم؟', q: 'الان چطور می‌توانم بهتر کنار شریکم باشم و از او حمایت کنم؟' },
+              { label: 'رابطه جنسی و چرخه', q: 'درباره رابطه جنسی در طول چرخه و روزهای پریود چه چیزهایی را باید بدانم؟' },
+              { label: 'کاهش میل و پی‌ام‌اس', q: 'چرا در بعضی روزهای چرخه میل جنسی تغییر می‌کند و چطور محترمانه برخورد کنم؟' },
+            ].map((chip) => (
+              <TouchableOpacity
+                key={chip.label}
+                onPress={() => goToPartnerAsk(chip.q)}
+                activeOpacity={0.8}
+                style={[
+                  styles.askQuickChip,
+                  {
+                    backgroundColor: colors.primaryLighter,
+                    borderRadius: borderRadius.pill,
+                  },
+                ]}
+              >
+                <Text style={{ color: colors.primaryDark, fontSize: textRoles.label.fontSize, fontWeight: '600' }}>
+                  {chip.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
         {/* Partner Guide: useful with no link, no shared data and no new
             notification, so it is shown in EVERY state and never waits for
             the request above. Static content; it reads nothing about her. */}
@@ -761,5 +830,29 @@ const styles = StyleSheet.create({
   bellDot: {
     position: 'absolute', top: 6, right: 6,
     width: 10, height: 10, borderRadius: 5, borderWidth: 2,
+  },
+  askCardOuter: {
+    borderWidth: 1,
+    gap: 12,
+  },
+  askCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  askIconWrap: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  askQuickRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  askQuickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
 });

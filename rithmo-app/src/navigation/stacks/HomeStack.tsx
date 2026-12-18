@@ -8,6 +8,7 @@ import PartnerHomeScreen from '@screens/home/PartnerHomeScreen';
 import InsightDetailScreen from '@screens/home/InsightDetailScreen';
 import KnowledgeDetailScreen from '@screens/home/KnowledgeDetailScreen';
 import PartnerGuideScreen from '@screens/home/PartnerGuideScreen';
+import AskRithmoScreen from '@screens/insights/AskRithmoScreen';
 import { guideSectionTitle } from '@screens/home/partnerGuideContent';
 import { useRole } from '@hooks/useRole';
 import NotificationsScreen from '@screens/notifications/NotificationsScreen';
@@ -61,6 +62,13 @@ export function HomeStack() {
         name="PartnerGuide"
         component={PartnerGuideScreen}
         options={({ route }) => ({ title: guideSectionTitle(route.params?.section) })}
+      />
+      {/* Partner Ask Rithmo: reaches the same AskRithmoScreen in partner mode;
+          the backend enforces partner role & PartnerShareSettings (DEC-007). */}
+      <Stack.Screen
+        name="PartnerAskRithmo"
+        component={AskRithmoScreen}
+        options={{ title: navTitle('PartnerAskRithmo') }}
       />
     </Stack.Navigator>
   );
