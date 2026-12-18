@@ -22,7 +22,7 @@
  * explains why in context, so the card renders exactly like any other
  * answer, with a compact upgrade CTA appended — never a screen swap.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -33,21 +33,25 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@hooks/useTheme';
 import { screen } from '@theme/spacing';
 import { Card, Badge, ActionChip, ErrorState } from '@components/ui';
 import { PremiumGate } from '@components/PremiumGate';
 import { useAskRithmo } from '@hooks/queries/useAskRithmo';
+import type { InsightsStackParamList } from '@navigation/types';
 import type { AskRithmoDataSufficiency } from '@types/askRithmo.types';
 
 const MAX_QUESTION_LENGTH = 300;
 
 const SUGGESTED_PROMPTS = [
-  'چرخه‌هام معمولاً چند روزه‌ان؟',
-  'چه الگویی در علائمم پیدا کردی؟',
-  'این ماه چه چیزی تغییر کرده؟',
-  'دردم در این مدت چه تغییری کرده؟',
+  'الان روز چندم چرخه‌ام و کی پریود میشم؟',
+  'رابطه جنسی در این روزهای چرخه‌ام چطوره؟',
+  'بازه باروری و تخمک‌گذاریم کیه؟',
+  'برای کاهش درد و علائم قبل از پریود چیکار کنم؟',
+  'چرا میل جنسی در طول چرخه تغییر می‌کنه؟',
+  'امروز برای انرژی و خوابم چه کاری کمک می‌کنه؟',
 ];
 
 const DATA_SUFFICIENCY_LABELS_FA: Record<string, string> = {
@@ -63,9 +67,11 @@ function dataSufficiencyLabel(value: AskRithmoDataSufficiency): string | null {
 
 export default function AskRithmoScreen() {
   const { colors, spacing, typography, borderRadius } = useTheme();
+  const route = useRoute<RouteProp<InsightsStackParamList, 'AskRithmo'>>();
   const [question, setQuestion] = useState('');
   const [askedQuestion, setAskedQuestion] = useState<string | null>(null);
   const { ask, isLoading, isError, error, response, reset } = useAskRithmo();
+  const handledInitialRef = useRef<string | null>(null);
 
   const submit = useCallback(
     (text: string) => {
@@ -77,6 +83,15 @@ export default function AskRithmoScreen() {
     },
     [ask, isLoading],
   );
+
+  useEffect(() => {
+    const initial = route.params?.initialQuestion?.trim();
+    if (initial && handledInitialRef.current !== initial) {
+      handledInitialRef.current = initial;
+      reset();
+      submit(initial);
+    }
+  }, [route.params?.initialQuestion, reset, submit]);
 
   const handleSend = useCallback(() => submit(question), [submit, question]);
 
@@ -113,7 +128,7 @@ export default function AskRithmoScreen() {
               marginTop: 4, marginBottom: spacing[4], lineHeight: 20,
             }}
           >
-            درباره چرخه، علائم و الگوهای ثبت‌شده‌ات از من بپرس.
+            درباره چرخه، علائم، رابطه جنسی، خواب، خلق‌وخو و هر سؤال دیگری درباره بدنت بپرس.
           </Text>
 
           <View style={[styles.chipRow, { marginBottom: spacing[4] }]}>

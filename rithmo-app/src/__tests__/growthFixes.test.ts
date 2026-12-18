@@ -152,4 +152,24 @@ describe('activation, discovery, privacy, and viral-loop source contracts', () =
     );
     expect(xml).toContain('ریتمو');
   });
+
+  it('HomeScreen shows AskRithmo quick topic chips and always renders KnowledgeCard', () => {
+    const home = read('screens', 'home', 'HomeScreen.tsx');
+    expect(home).toContain("'AskRithmo'");
+    expect(home).toContain('initialQuestion');
+    expect(home).toContain('رابطه جنسی و چرخه');
+    expect(home).toContain('<KnowledgeCard onOpenDetail={goToKnowledgeDetail} />');
+    expect(home).not.toContain('{!today?.check_in ?');
+  });
+
+  it('RootNavigator trusts server onboarding_completed === false and authStore prevents logout 401 loop', () => {
+    const root = read('navigation', 'RootNavigator.tsx');
+    const authStore = read('store', 'authStore.ts');
+    const delScreen = read('screens', 'profile', 'DeleteAccountScreen.tsx');
+    expect(root).toContain('profile?.onboarding_completed === false');
+    expect(authStore).toContain('logoutInFlight');
+    expect(authStore).toContain('skipRemoteCleanup');
+    expect(authStore).toContain('ONBOARDING_COMPLETE_KEY');
+    expect(delScreen).toContain('skipRemoteCleanup: true');
+  });
 });

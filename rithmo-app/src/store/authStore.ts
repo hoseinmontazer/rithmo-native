@@ -29,7 +29,7 @@ interface AuthState {
   /** Re-check an unverified session with the server (no-op otherwise). */
   revalidateSession: () => Promise<void>;
   login: (credentials: LoginRequest) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (options?: { skipRemoteCleanup?: boolean }) => Promise<void>;
   setUser: (user: AuthUser) => void;
   setPartnerId: (id: string | null) => void;
 }
@@ -60,6 +60,9 @@ interface AuthState {
  * sign-out: a sign-out that throws would strand the user in an
  * authenticated-looking shell.
  */
+const ONBOARDING_COMPLETE_KEY = 'onboarding_complete';
+let logoutInFlight: Promise<void> | null = null;
+
 async function clearIdentityState(): Promise<void> {
   try {
     resetIdentityScopedCache();
@@ -68,8 +71,9 @@ async function clearIdentityState(): Promise<void> {
   }
   try {
     await AsyncStorage.removeItem(ONBOARDING_ROLE_KEY);
+    await AsyncStorage.removeItem(ONBOARDING_COMPLETE_KEY);
   } catch {
-    // Storage unavailable — the server profile still decides the role.
+    // Storage unavailable — the server profile still decides the role/onboarding.
   }
 }
 
@@ -187,22 +191,35 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
   },
 
-  logout: async () => {
-    // While the session is still valid: stop pushes and on-device alarms for
-    // the departing account. Best effort and time-boxed; never blocks sign-out.
-    await deregisterPushTokenBestEffort();
-    await cancelAllLocalReminders();
-    await secureStorage.clearTokens();
-    // Everything tied to the departing identity goes with the tokens.
-    // See clearIdentityState() for why this is not optional.
-    await clearIdentityState();
-    set({
-      user: null,
-      userId: null,
-      partnerId: null,
-      isAuthenticated: false,
-      sessionVerified: false,
-    });
+  logout: async (options?: { skipRemoteCleanup?: boolean }) => {
+    if (logoutInFlight) {
+      return logoutInFlight;
+    }
+    logoutInFlight = (async () => {
+      try {
+        // While the session is still valid: stop pushes for the departing
+        // account. Skipped when the session is already expired/deleted so
+        // an expired JWT cannot trigger a 401 -> onSessionExpired -> logout loop.
+        if (!options?.skipRemoteCleanup) {
+          await deregisterPushTokenBestEffort();
+        }
+        await cancelAllLocalReminders();
+        await secureStorage.clearTokens();
+        // Everything tied to the departing identity goes with the tokens.
+        // See clearIdentityState() for why this is not optional.
+        await clearIdentityState();
+        set({
+          user: null,
+          userId: null,
+          partnerId: null,
+          isAuthenticated: false,
+          sessionVerified: false,
+        });
+      } finally {
+        logoutInFlight = null;
+      }
+    })();
+    return logoutInFlight;
   },
 
   setUser: (user: AuthUser) => set({ user }),
@@ -214,7 +231,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 // RootNavigator redirects to the auth screens instead of leaving the app
 // in an authenticated-but-tokenless state (audit 2026-08-20, finding F5).
 onSessionExpired(() => {
-  useAuthStore.getState().logout().catch(() => {
+  useAuthStore.getState().logout({ skipRemoteCleanup: true }).catch(() => {
     // best-effort: state is cleared inside logout()
   });
 });

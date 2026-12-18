@@ -40,9 +40,10 @@ export default function DeleteAccountScreen() {
             setLoading(true);
             try {
               await authService.deleteAccount(password);
-              Alert.alert('حساب حذف شد', 'حساب کاربری شما حذف شد.', [
-                { text: 'باشه', onPress: logout },
-              ]);
+              // Account is already deleted on the server; skip remote push
+              // deregister so expired tokens cannot trigger a 401 retry loop.
+              await logout({ skipRemoteCleanup: true });
+              Alert.alert('حساب حذف شد', 'حساب کاربری شما حذف شد.');
             } catch (err) {
               Alert.alert('خطا', extractErrorMessage(err));
             } finally {

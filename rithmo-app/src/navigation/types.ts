@@ -89,7 +89,7 @@ export type InsightsStackParamList = {
   // P0.7 — question answering over the user's own tracked data. Free;
   // deeper analysis on a given answer is gated per-response by the
   // backend (premium_required), reached from PremiumDashboard.
-  AskRithmo:         undefined;
+  AskRithmo:         { initialQuestion?: string } | undefined;
   // P0.8 — the doctor conversation-prep report. Free; the deterministic
   // facts always render, the cross-cycle depth self-gates per DEC-005.
   DoctorHealthReport: undefined;

@@ -192,9 +192,15 @@ export default function HomeScreen() {
   }, [navigation]);
   const goToCycle = useCallback(() => navigation.navigate('CycleTab' as any), [navigation]);
   const goToInsights = useCallback(() => navigation.navigate('InsightsTab' as any), [navigation]);
-  const goToAskRithmo = useCallback(() => {
+  const goToAskRithmo = useCallback((initialQuestion?: string) => {
     track('ask_rithmo_opened', { source: 'home' });
-    navigation.navigate('InsightsTab' as any, { screen: 'AskRithmo' } as any);
+    navigation.navigate(
+      'InsightsTab' as any,
+      {
+        screen: 'AskRithmo',
+        params: initialQuestion ? { initialQuestion } : undefined,
+      } as any,
+    );
   }, [navigation]);
   const goToNotifications = useCallback(() => navigation.navigate('Notifications'), [navigation]);
   const goToMessages = useCallback(() => {
@@ -376,13 +382,9 @@ export default function HomeScreen() {
                 Renders nothing unless one exists (not a feed). */}
             <SupportReceiptCard />
             {/* Direct Day-1 entry into Rithmo's AI assistant (free for everyone). */}
-            <TouchableOpacity
-              onPress={goToAskRithmo}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="از ریتمو بپرس — دستیار هوشمند چرخه و علائم"
+            <View
               style={[
-                styles.askCard,
+                styles.askCardOuter,
                 {
                   backgroundColor: colors.surface,
                   borderColor: colors.primaryLight,
@@ -392,19 +394,51 @@ export default function HomeScreen() {
                 },
               ]}
             >
-              <View style={[styles.askIconWrap, { backgroundColor: colors.primaryLighter, borderRadius: borderRadius.pill }]}>
-                <Icon name="creation" size={20} color={colors.primaryDark} />
+              <TouchableOpacity
+                onPress={() => goToAskRithmo()}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="از ریتمو بپرس — دستیار هوشمند چرخه و علائم"
+                style={styles.askCardHeader}
+              >
+                <View style={[styles.askIconWrap, { backgroundColor: colors.primaryLighter, borderRadius: borderRadius.pill }]}>
+                  <Icon name="creation" size={20} color={colors.primaryDark} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.textPrimary, fontSize: textRoles.bodyCompact.fontSize, fontWeight: '700' }}>
+                    از ریتمو بپرس
+                  </Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: textRoles.label.fontSize, marginTop: 2 }}>
+                    هر سؤالی درباره چرخه، رابطه جنسی، علائم یا حالت داری بپرس
+                  </Text>
+                </View>
+                <Icon name="chevron-left" size={20} color={colors.primary} />
+              </TouchableOpacity>
+              <View style={styles.askQuickRow}>
+                {[
+                  { label: 'فاز امروز و پریود بعدی', q: 'الان روز چندم چرخه‌ام و کی پریود میشم؟' },
+                  { label: 'رابطه جنسی و چرخه', q: 'رابطه جنسی در این روزهای چرخه‌ام چطوره؟' },
+                  { label: 'کاهش درد و پی‌ام‌اس', q: 'برای کاهش درد و علائم قبل از پریود چیکار کنم؟' },
+                ].map((chip) => (
+                  <TouchableOpacity
+                    key={chip.label}
+                    onPress={() => goToAskRithmo(chip.q)}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.askQuickChip,
+                      {
+                        backgroundColor: colors.primaryLighter,
+                        borderRadius: borderRadius.pill,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: colors.primaryDark, fontSize: textRoles.label.fontSize, fontWeight: '600' }}>
+                      {chip.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.textPrimary, fontSize: textRoles.bodyCompact.fontSize, fontWeight: '700' }}>
-                  از ریتمو بپرس
-                </Text>
-                <Text style={{ color: colors.textSecondary, fontSize: textRoles.label.fontSize, marginTop: 2 }}>
-                  سؤالت را درباره چرخه، علائم و بدنت بپرس
-                </Text>
-              </View>
-              <Icon name="chevron-left" size={20} color={colors.primary} />
-            </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -465,16 +499,11 @@ export default function HomeScreen() {
         ) : null}
 
         {/* Living Health Knowledge Layer — "یک چیز جدید برای دانستن".
-            Secondary, below the personal story; renders null with no
-            content yet (never for entitlement — free users see this
-            too). See KnowledgeCard's own header. */}
-        {/* At most one of "a proactive check-in" or "something to learn":
-            generic education yields to a real prompt for today. */}
-        {!today?.check_in ? (
-          <View style={{ marginTop: spacing[4] }}>
-            <KnowledgeCard onOpenDetail={goToKnowledgeDetail} />
-          </View>
-        ) : null}
+            Always visible below the personal story so Day-1 users receive
+            practical, curated women's health value immediately. */}
+        <View style={{ marginTop: spacing[4] }}>
+          <KnowledgeCard onOpenDetail={goToKnowledgeDetail} />
+        </View>
 
         {/* ── 3. Secondary actions — subordinate rows ───────────────── */}
         {!todayLoading && secondaryActions.length > 0 ? (
@@ -565,11 +594,23 @@ const styles = StyleSheet.create({
     gap: 4,
     marginTop: 8,
   },
-  askCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  askCardOuter: {
     borderWidth: 1,
     gap: 12,
+  },
+  askCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  askQuickRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  askQuickChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   askIconWrap: {
     width: 40,

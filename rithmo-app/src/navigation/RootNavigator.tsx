@@ -116,13 +116,16 @@ export function RootNavigator() {
       return;
     }
     // Decide only once the profile has DEFINITIVELY settled.
-    //
-    // Gating on `isLoading` is not enough: a react-query that is disabled or
-    // already settled reports isLoading === false while holding no data, so
-    // the AsyncStorage fallback ran before the server was ever consulted and
-    // replayed onboarding for a completed account. `isSuccess || isError` is
-    // the only state that actually means "the server has answered".
     if (!profileLoaded && !profileFailed) { return; }
+    // When the server explicitly returned onboarding_completed === false,
+    // trust the server so a brand-new account on a reused phone never skips
+    // onboarding due to a previous user's local flag.
+    if (profileLoaded && profile?.onboarding_completed === false) {
+      setOnboardingDone(false);
+      AsyncStorage.removeItem(ONBOARDING_KEY).catch(() => { /* non-fatal */ });
+      return;
+    }
+    // Offline fallback only when the profile request failed.
     AsyncStorage.getItem(ONBOARDING_KEY)
       .then((val) => setOnboardingDone(val === '1'))
       .catch(() => setOnboardingDone(true)); // on storage error, skip onboarding
