@@ -19,7 +19,8 @@ import { useProfile } from '@hooks/queries/useProfile';
 import { useCareKnowledge } from '@hooks/queries/useHealthGuide';
 import type { CareKnowledgeItem } from '@api/services/healthGuideService';
 import { Badge, Card } from '@components/ui';
-import { draftRoute, resolveChatTarget } from '@screens/home/partnerGuideNav';
+import { draftRoute } from '@screens/home/partnerGuideNav';
+import { resolveChatTarget } from '@screens/home/supportActions';
 import {
   CARE_FOCUS_OPTIONS,
   COUPLE_CARE_STARTERS,
