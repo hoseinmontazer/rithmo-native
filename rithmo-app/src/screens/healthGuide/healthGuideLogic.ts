@@ -222,6 +222,7 @@ export const GUIDE_ICON_NAMES = [
   'heart-pulse', 'shield-check-outline', 'book-open-variant', 'bell-outline', 'plus', 'delete-outline',
   'alert-circle-outline', 'information-outline', 'chevron-down', 'chevron-up', 'chevron-left',
   'calendar-check-outline', 'lock-outline', 'stethoscope', 'table', 'clipboard-text-outline', 'test-tube', 'needle',
+  'creation', 'message-text-outline', 'target', 'filter-variant', 'heart-outline',
 ] as const;
 
 
@@ -257,5 +258,138 @@ export function checksStatusLine(checks: SexualHealthCheck[], kind?: CheckKind):
   if (kind) { checks = checks.filter((c) => CHECK_GROUPS[kind].types.includes(c.check_type)); }
   if (checks.length === 0) { return 'چیزی ثبت نشده'; }
   const latest = checks.reduce((a, b) => (b.done_on > a.done_on ? b : a));
-  return `آخرین ثبت: ${faDateShort(latest.done_on)}`;
+  const nextLine = nextRecordedDateLine(checks);
+  return nextLine ? `آخرین ثبت: ${faDateShort(latest.done_on)} · ${nextLine}` : `آخرین ثبت: ${faDateShort(latest.done_on)}`;
+}
+
+/** Shows the user's own noted next date, if any, without wording a due/overdue state. */
+export function nextRecordedDateLine(checks: SexualHealthCheck[]): string | null {
+  const withNext = checks.filter((c): c is SexualHealthCheck & { next_due: string } => Boolean(c.next_due));
+  if (withNext.length === 0) { return null; }
+  const earliest = withNext.reduce((a, b) => (b.next_due < a.next_due ? b : a));
+  return `تاریخ بعدی: ${faDateShort(earliest.next_due)}`;
+}
+
+// ── Care focus targets & couple conversation starters (both sides) ────────────
+
+export type CareFocus = 'contraception' | 'intimacy' | 'checks' | 'planning';
+
+export interface CareFocusMeta {
+  key: CareFocus;
+  label: string;
+  subtitleOwner: string;
+  subtitlePartner: string;
+  ownerPrompts: Array<{ label: string; q: string }>;
+  partnerPrompts: Array<{ label: string; q: string }>;
+  knowledgeCategories: string[];
+}
+
+export const CARE_FOCUS_OPTIONS: CareFocusMeta[] = [
+  {
+    key: 'contraception',
+    label: 'پیشگیری مطمئن',
+    subtitleOwner: 'روش انتخابی‌ات را مدیریت کن، روش‌ها را مقایسه کن و هر سؤالی درباره پیشگیری داری بپرس.',
+    subtitlePartner: 'روش‌های پیشگیری را بشناس و ببین چطور می‌توانی تصمیم و مسئولیت پیشگیری را با شریکت شریک شوی.',
+    ownerPrompts: [
+      { label: 'کدام روش مناسب‌تر است؟', q: 'روش‌های مختلف پیشگیری از بارداری چه فرقی با هم دارند و چطور انتخاب کنم؟' },
+      { label: 'اثر قرص روی چرخه', q: 'روش‌های هورمونی پیشگیری چه اثری روی چرخه و خلق‌وخو دارند؟' },
+      { label: 'بهداشت بعد از رابطه', q: 'بعد از رابطه جنسی چه نکات بهداشتی ساده مهم است؟' },
+    ],
+    partnerPrompts: [
+      { label: 'سهم من در پیشگیری', q: 'من به‌عنوان پارتنر چطور می‌توانم در انتخاب و اجرای روش پیشگیری همراه شریکم باشم؟' },
+      { label: 'مقایسه روش‌های پیشگیری', q: 'تفاوت کاندوم و بقیه روش‌های پیشگیری در اثربخشی و محافظت از عفونت چیست؟' },
+      { label: 'گفت‌وگو درباره پیشگیری', q: 'چطور محترمانه و راحت با شریکم درباره انتخاب روش پیشگیری صحبت کنم؟' },
+    ],
+    knowledgeCategories: ['contraception', 'sexual_health'],
+  },
+  {
+    key: 'intimacy',
+    label: 'سلامت جنسی و صمیمیت',
+    subtitleOwner: 'درباره میل جنسی، راحتی، درد هنگام رابطه و ارتباط آن با فازهای چرخه‌ات بدون خجالت بپرس.',
+    subtitlePartner: 'تغییرات میل، راحتی و نیازهای شریکت در طول چرخه را بفهم تا صمیمیت آرام‌تر و محترمانه‌تر باشد.',
+    ownerPrompts: [
+      { label: 'تغییر میل در چرخه', q: 'چرا میل جنسی در روزهای مختلف چرخه تغییر می‌کند؟' },
+      { label: 'درد یا خشکی در رابطه', q: 'درد یا خشکی هنگام رابطه جنسی چه دلایلی دارد و چیکار کنم؟' },
+      { label: 'رابطه جنسی در پریود', q: 'آیا رابطه جنسی در دوران پریود ضرر دارد و چه نکاتی مهم است؟' },
+    ],
+    partnerPrompts: [
+      { label: 'رابطه جنسی و چرخه', q: 'درباره رابطه جنسی در طول چرخه و روزهای پریود چه چیزهایی را باید بدانم؟' },
+      { label: 'اگر هنگام رابطه درد دارد', q: 'اگر شریکم هنگام رابطه جنسی احساس درد یا ناراحتی داشت چطور برخورد کنیم؟' },
+      { label: 'کاهش میل جنسی', q: 'چرا در بعضی روزهای چرخه میل جنسی تغییر می‌کند و چطور محترمانه برخورد کنم؟' },
+    ],
+    knowledgeCategories: ['sexual_health', 'contraception'],
+  },
+  {
+    key: 'checks',
+    label: 'چکاپ و واکسن',
+    subtitleOwner: 'تاریخ آزمایش‌ها و واکسن‌هایت را خصوصی نگه دار و درباره آزمایش‌های سلامت جنسی آگاه بمان.',
+    subtitlePartner: 'سلامت جنسی یک مراقبت دوطرفه است: تاریخ آزمایش‌ها و واکسن‌های خودت را هم خصوصی ثبت کن.',
+    ownerPrompts: [
+      { label: 'چه آزمایش‌هایی مهم است؟', q: 'برای چکاپ سلامت جنسی چه آزمایش‌ها و واکسن‌هایی مطرح است؟' },
+      { label: 'عفونت بدون نشانه', q: 'آیا ممکن است عفونت جنسی بدون نشانه وجود داشته باشد؟' },
+      { label: 'علائم هشدار بعد از رابطه', q: 'چه علائمی بعد از رابطه جنسی نیاز به مراجعه به پزشک یا ماما دارد؟' },
+    ],
+    partnerPrompts: [
+      { label: 'چکاپ سلامت جنسی من', q: 'من به‌عنوان پارتنر درباره آزمایش‌های سلامت جنسی و واکسن HPV چه چیزی باید بدانم؟' },
+      { label: 'گفت‌وگو درباره آزمایش', q: 'چطور بدون ایجاد حساسیت با شریکم درباره انجام آزمایش‌های سلامت جنسی حرف بزنم؟' },
+      { label: 'بهداشت و پیشگیری از عفونت', q: 'چطور می‌توانیم خطر عفونت‌های ادراری و جنسی را در رابطه کمتر کنیم؟' },
+    ],
+    knowledgeCategories: ['sexual_health', 'contraception'],
+  },
+  {
+    key: 'planning',
+    label: 'آمادگی برای بارداری',
+    subtitleOwner: 'درباره پنجره باروری، چکاپ پیش از بارداری و نکات علمی آمادگی بدن آگاه شو.',
+    subtitlePartner: 'ببین در مسیر آمادگی برای بارداری چطور می‌توانی از نظر عملی و عاطفی همراه شریکت باشی.',
+    ownerPrompts: [
+      { label: 'پنجره باروری و تخمک‌گذاری', q: 'پنجره باروری و تخمک‌گذاری چطور کار می‌کند و کی احتمال بارداری بیشتر است؟' },
+      { label: 'آمادگی پیش از بارداری', q: 'قبل از اقدام برای بارداری چه چکاپ‌ها و مراقبت‌هایی مهم است؟' },
+      { label: 'نقش خواب و استرس', q: 'خواب، تغذیه و استرس چه اثری روی چرخه و آمادگی بارداری دارند؟' },
+    ],
+    partnerPrompts: [
+      { label: 'همراهی پیش از بارداری', q: 'در مسیر آمادگی برای بارداری من به‌عنوان پارتنر چه کارهایی می‌توانم انجام بدهم؟' },
+      { label: 'فهم پنجره باروری', q: 'تخمک‌گذاری و پنجره باروری چیست و چطور بدون فشار و استرس با آن برخورد کنیم؟' },
+      { label: 'حمایت عاطفی در این مسیر', q: 'چطور در دوران اقدام برای بارداری فشار روانی را کمتر کنیم و کنار هم باشیم؟' },
+    ],
+    knowledgeCategories: ['fertility', 'pregnancy_prep', 'sexual_health'],
+  },
+];
+
+export const COUPLE_CARE_STARTERS: Array<{ id: string; title: string; message: string }> = [
+  {
+    id: 'method_choice',
+    title: 'انتخاب مشترک روش پیشگیری',
+    message: 'دوست دارم در یک وقت آرام درباره روش پیشگیری که برای هر دومون راحت‌تر و مطمئن‌تر است با هم حرف بزنیم.',
+  },
+  {
+    id: 'comfort_boundaries',
+    title: 'راحتی و صمیمیت بدون فشار',
+    message: 'راحتی و حس خوب تو برایم خیلی مهم است؛ هر وقت چیزی برایت راحت یا ناراحت بود، خیلی راحت به من بگو.',
+  },
+  {
+    id: 'mutual_checkup',
+    title: 'چکاپ و مراقبت دوطرفه',
+    message: 'برای مراقبت از سلامت هر دومون، موافقی درباره چکاپ یا آزمایش‌های دوره‌ای سلامت جنسی با هم برنامه‌ریزی کنیم؟',
+  },
+];
+
+export type MethodFilterKey = 'all' | 'non_hormonal' | 'sti' | 'long_acting' | 'no_provider';
+
+export const METHOD_FILTERS: Array<{ key: MethodFilterKey; label: string }> = [
+  { key: 'all', label: 'همه روش‌ها' },
+  { key: 'non_hormonal', label: 'بدون هورمون' },
+  { key: 'sti', label: 'محافظت از عفونت' },
+  { key: 'long_acting', label: 'بلندمدت' },
+  { key: 'no_provider', label: 'بدون نیاز به مراجعه' },
+];
+
+export function filterMethods<T extends { group: string; reduces_sti_risk: boolean; provider_needed: boolean }>(
+  methods: T[],
+  filter: MethodFilterKey,
+): T[] {
+  if (filter === 'all') { return methods; }
+  if (filter === 'non_hormonal') { return methods.filter((m) => !m.group.includes('hormonal')); }
+  if (filter === 'sti') { return methods.filter((m) => m.reduces_sti_risk); }
+  if (filter === 'long_acting') { return methods.filter((m) => m.group.startsWith('long_acting') || m.group === 'permanent'); }
+  return methods.filter((m) => !m.provider_needed);
 }

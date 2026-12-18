@@ -152,6 +152,7 @@ export const API_ENDPOINTS = {
   // Living Health Knowledge Layer
   KNOWLEDGE_BASE:    '/api/knowledge/',
   KNOWLEDGE_TODAY:   '/api/knowledge/today/',
+  KNOWLEDGE_CARE:    '/api/knowledge/care/',
   KNOWLEDGE_HISTORY: '/api/knowledge/history/',
 
   // Pregnancy (premium)

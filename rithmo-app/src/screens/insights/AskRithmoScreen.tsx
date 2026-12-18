@@ -85,6 +85,7 @@ export default function AskRithmoScreen() {
   const [askedQuestion, setAskedQuestion] = useState<string | null>(null);
   const { ask, isLoading, isError, error, response, reset } = useAskRithmo();
   const handledInitialRef = useRef<string | null>(null);
+  const scrollViewRef = useRef<ScrollView | null>(null);
   const prompts = isPartner ? PARTNER_SUGGESTED_PROMPTS : SUGGESTED_PROMPTS;
 
   const submit = useCallback(
@@ -121,10 +122,21 @@ export default function AskRithmoScreen() {
   const unavailable = response != null && !response.available;
   const sufficiencyLabel = answer ? dataSufficiencyLabel(answer.data_sufficiency) : null;
 
+  useEffect(() => {
+    if (isLoading || answer || unavailable || isError) {
+      const timer = setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [isLoading, answer, unavailable, isError]);
+
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['left', 'right', 'bottom']}>
       <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
+          ref={scrollViewRef}
           contentContainerStyle={{
             paddingHorizontal: screen.gutter,
             paddingTop: screen.top,

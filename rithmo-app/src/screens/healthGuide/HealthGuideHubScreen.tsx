@@ -27,13 +27,14 @@ import { useTheme } from '@hooks/useTheme';
 import { screen } from '@theme/spacing';
 import { Button, Card, LoadingState, PressScale, Reveal } from '@components/ui';
 import { Illustration } from '@components/illustrations';
-import { useGuideIndex } from '@hooks/queries/useHealthGuide';
+import { useCareKnowledge, useGuideIndex } from '@hooks/queries/useHealthGuide';
 import {
   useContraceptionReminders, useContraceptionSummary, useSexualHealthChecks,
 } from '@hooks/queries/useReproductiveRecords';
 import type { HealthStackParamList } from '@navigation/types';
 import type { GuideMeta } from '@types/healthGuide.types';
 import { SectionTitle, UrgentHelp } from './components';
+import { CareFocusAndAskCard, CareKnowledgeSection, CoupleTalkCard } from './CareEngagement';
 import { faDateShort } from '@utils/persian';
 import {
   AREA_TITLES, CHECK_GROUPS, ESSENTIAL_SAFETY_FALLBACK, HUB_INTRO_FA, HUB_LEARN_SUB_FA, HUB_SECTION_LEARN_FA,
@@ -149,12 +150,14 @@ export default function HealthGuideHubScreen() {
   const navigation = useNavigation<Nav>();
   const { colors, spacing, typography, borderRadius } = useTheme();
   const { data, isLoading, isError, refetch } = useGuideIndex();
+  const careKnowledge = useCareKnowledge();
   const checks = useSexualHealthChecks();
 
   const articles: GuideMeta[] = data?.articles ?? [];
   const { essential, byArea, comparison } = splitGuide(articles);
   const open = (slug: string) => navigation.navigate('GuideArticle', { slug });
   const showFallback = !isLoading && essential.length === 0;
+  const hasCareKnowledge = (careKnowledge.data?.length ?? 0) > 0;
   const hasLearn = Boolean(comparison) || byArea('contraception').length > 0 || byArea('sexual_health').length > 0;
 
   const checkSub = (kind: CheckKind): string => {
@@ -175,8 +178,9 @@ export default function HealthGuideHubScreen() {
         <Illustration variant="care" size={64} />
       </View>
 
-      <View style={{ height: spacing[5] }} />
+      <View style={{ height: spacing[4] }} />
       <Reveal delay={0}>
+      <CareFocusAndAskCard />
       <MethodHero
         onOpen={() => navigation.navigate('MyContraception')}
         onAdd={() => navigation.navigate('MyContraception', { intent: 'add_method' })}
@@ -225,7 +229,7 @@ export default function HealthGuideHubScreen() {
           <Button label="تلاش دوباره" onPress={() => refetch()} variant="outline" size="md" style={{ marginTop: spacing[3] }} />
         </Card>
       ) : null}
-      {!isError && !isLoading && !hasLearn ? (
+      {!isError && !isLoading && !hasLearn && !hasCareKnowledge ? (
         <View style={{ flexDirection: 'row', gap: spacing[3], padding: spacing[4], borderRadius: borderRadius.md, backgroundColor: colors.surfaceSecondary }}>
           <Illustration variant="learn" size={56} still />
           <View style={{ flex: 1 }}>
@@ -257,6 +261,9 @@ export default function HealthGuideHubScreen() {
           </Card>
         </View>
       ) : null}
+
+      <CareKnowledgeSection />
+      <CoupleTalkCard />
 
       <Text style={{ color: colors.textTertiary, fontSize: typography.caption, lineHeight: 20, marginTop: spacing[4] }}>{NOT_MEDICAL_ADVICE_FA}</Text>
     </ScrollView>

@@ -13,7 +13,10 @@ import { Badge, Card, ErrorState, LoadingState } from '@components/ui';
 import { useMethodComparison } from '@hooks/queries/useHealthGuide';
 import type { MethodInfo } from '@types/healthGuide.types';
 import { BlockView, SourceList } from './components';
-import { NOT_CONTRACEPTION_FA, NOT_MEDICAL_ADVICE_FA, NO_CONTENT_YET_FA, isNotFound, perHundred, reviewLine } from './healthGuideLogic';
+import {
+  METHOD_FILTERS, NOT_CONTRACEPTION_FA, NOT_MEDICAL_ADVICE_FA, NO_CONTENT_YET_FA,
+  filterMethods, isNotFound, perHundred, reviewLine, type MethodFilterKey,
+} from './healthGuideLogic';
 
 function Bullets({ title, items }: { title: string; items: string[] }) {
   const { colors, spacing, typography } = useTheme();
@@ -67,8 +70,9 @@ function MethodCard({ m }: { m: MethodInfo }) {
 }
 
 export default function MethodCompareScreen() {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, spacing, typography, borderRadius } = useTheme();
   const { data, isLoading, isError, error, refetch } = useMethodComparison();
+  const [activeFilter, setActiveFilter] = useState<MethodFilterKey>('all');
 
   if (isLoading) { return <LoadingState fullScreen />; }
   if (isError && isNotFound(error)) {
@@ -80,7 +84,8 @@ export default function MethodCompareScreen() {
   }
   if (isError || !data) { return <ErrorState error={error} onRetry={refetch} fullScreen />; }
 
-  const methods = data.data.methods ?? [];
+  const allMethods = data.data.methods ?? [];
+  const methods = filterMethods(allMethods, activeFilter);
   const review = reviewLine(data);
   return (
     <ScrollView
@@ -90,7 +95,34 @@ export default function MethodCompareScreen() {
       testID="method-compare"
     >
       {data.body.map((b, i) => <BlockView key={i} block={b} />)}
-      <View style={{ height: spacing[3] }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[3], marginBottom: spacing[2] }}>
+        <Icon name="filter-variant" size={18} color={colors.primary} />
+        <Text style={{ color: colors.textPrimary, fontSize: typography.caption, fontWeight: '700' }}>فیلتر بر اساس اولویت</Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: spacing[4] }}>
+        {METHOD_FILTERS.map((f) => {
+          const selected = f.key === activeFilter;
+          return (
+            <TouchableOpacity
+              key={f.key}
+              onPress={() => setActiveFilter(f.key)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: borderRadius.pill,
+                backgroundColor: selected ? colors.primary : colors.surfaceSecondary,
+              }}
+            >
+              <Text style={{ color: selected ? colors.textOnPrimary : colors.textSecondary, fontSize: typography.caption, fontWeight: selected ? '700' : '600' }}>
+                {f.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
       {methods.map((m) => <MethodCard key={m.code} m={m} />)}
       {data.data.footnote_fa ? <Text style={{ color: colors.textTertiary, fontSize: typography.caption, lineHeight: 20 }}>{data.data.footnote_fa}</Text> : null}
       <Text style={{ color: colors.textSecondary, fontSize: typography.caption, lineHeight: 20, marginTop: spacing[2] }}>{NOT_CONTRACEPTION_FA}</Text>

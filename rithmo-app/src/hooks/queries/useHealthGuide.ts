@@ -5,7 +5,7 @@
  * server answers an unchanged article with a 304).
  */
 import { useQuery } from '@tanstack/react-query';
-import { healthGuideService } from '@api/services/healthGuideService';
+import { healthGuideService, type CareKnowledgeItem } from '@api/services/healthGuideService';
 import { queryKeys } from '@api/queryKeys';
 import type { GuideArticle, GuideIndexPayload } from '@types/healthGuide.types';
 
@@ -16,6 +16,15 @@ export function useGuideIndex() {
     queryKey: queryKeys.healthGuide.index(),
     queryFn: () => healthGuideService.getIndex().then((r) => r.data.data),
     staleTime: TEN_MINUTES,
+  });
+}
+
+export function useCareKnowledge() {
+  return useQuery<CareKnowledgeItem[]>({
+    queryKey: ['healthGuide', 'careKnowledge'] as const,
+    queryFn: () => healthGuideService.getCareKnowledge().then((r) => r.data.items ?? []),
+    staleTime: TEN_MINUTES,
+    retry: 1,
   });
 }
 
