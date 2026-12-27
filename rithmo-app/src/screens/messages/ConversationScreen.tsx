@@ -1,10 +1,10 @@
-import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
 import {
   View, FlatList, TextInput, TouchableOpacity,
   StyleSheet, KeyboardAvoidingView, Platform, Alert, I18nManager,
   RefreshControl,
 } from 'react-native';
-import { useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@api/queryKeys';
 import { useTheme } from '@hooks/useTheme';
@@ -21,6 +21,7 @@ import { ACTION_ICONS, ICON_SIZE, shouldFlipForRTL } from '@design-system/iconog
 type Props = MessagesScreenProps<'Conversation'>;
 
 export default function ConversationScreen() {
+  const navigation = useNavigation();
   const route = useRoute<Props['route']>();
   const { colors, spacing, borderRadius } = useTheme();
   const { userId } = useAuth();
@@ -47,6 +48,29 @@ export default function ConversationScreen() {
     setRefreshing(true);
     try { await refetch(); } finally { setRefreshing(false); }
   }, [refetch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refetch().catch(() => undefined);
+    }, [refetch]),
+  );
+
+  // Inverted FlatList flips Android pull-to-refresh to the bottom, so provide
+  // a reliable header refresh button as well.
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          onPress={() => { onRefresh().catch(() => undefined); }}
+          accessibilityRole="button"
+          accessibilityLabel="به‌روزرسانی پیام‌ها"
+          style={{ padding: 8 }}
+        >
+          <Icon name="refresh" size={20} color={colors.primaryDark} />
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, onRefresh, colors.primaryDark]);
   const listRef = useRef<FlatList>(null);
   const isMountedRef = useRef(true);
   useEffect(() => () => { isMountedRef.current = false; }, []);
