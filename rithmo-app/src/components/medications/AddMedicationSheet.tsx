@@ -10,6 +10,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -49,9 +50,35 @@ interface Props {
 
 type Step = 'what' | 'when';
 
+/**
+ * Bottom inset that keeps the sheet above the Android keyboard. A Modal is its
+ * own window and adjustResize does not always reach it, so the keyboard would
+ * cover the inputs. The window shrinkage already applied (if any) is
+ * subtracted, so the sheet is never lifted twice.
+ */
+function useAndroidKeyboardInset(): { inset: number; onLayout: (h: number) => void } {
+  const [kb, setKb] = useState(0);
+  const [base, setBase] = useState(0);
+  const [current, setCurrent] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') { return undefined; }
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKb(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const onLayout = (h: number) => {
+    setCurrent(h);
+    // Full height = the tallest seen (layout may land before keyboardDidShow).
+    setBase((b) => Math.max(b, h));
+  };
+  const shrunk = base > 0 && current > 0 ? Math.max(0, base - current) : 0;
+  return { inset: kb > 0 ? Math.max(0, kb - shrunk) : 0, onLayout };
+}
+
 export function AddMedicationSheet({ visible, onClose, pregnant = false, partner = false, existingNames = [], editing }: Props) {
   const { colors, spacing, typography, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboard = useAndroidKeyboardInset();
   const toast = useToast();
   const create = useCreateUserMedication();
   const patch = usePatchUserMedication();
@@ -153,14 +180,18 @@ export function AddMedicationSheet({ visible, onClose, pregnant = false, partner
       <TouchableWithoutFeedback onPress={onClose} accessible={false}>
         <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
       </TouchableWithoutFeedback>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.sheetWrap, { paddingBottom: keyboard.inset }]}
+        onLayout={(e) => keyboard.onLayout(e.nativeEvent.layout.height)}
+      >
         <View
           style={{
             backgroundColor: colors.surface,
             borderTopLeftRadius: borderRadius.xl,
             borderTopRightRadius: borderRadius.xl,
             padding: spacing[5],
-            paddingBottom: spacing[5] + insets.bottom,
+            paddingBottom: spacing[5] + (keyboard.inset > 0 ? 0 : insets.bottom),
             maxHeight: '90%',
           }}
           accessibilityViewIsModal

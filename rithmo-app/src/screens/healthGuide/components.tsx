@@ -163,12 +163,13 @@ export function UrgentHelp({ items }: {
     <View style={{ borderRadius: borderRadius.md, backgroundColor: colors.errorBg, paddingHorizontal: spacing[4] }} testID="urgent-help">
       {items.map((it, i) => {
         const body = (
-          <View style={{ flexDirection: 'row', gap: spacing[3], paddingVertical: spacing[3], borderBottomWidth: i === items.length - 1 ? 0 : 1, borderBottomColor: colors.border }}>
-            <Icon name="alert-circle-outline" size={20} color={colors.error} style={{ marginTop: 2 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[3], borderBottomWidth: i === items.length - 1 ? 0 : 1, borderBottomColor: colors.border }}>
+            <Icon name="alert-circle-outline" size={20} color={colors.error} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.textPrimary, fontSize: typography.bodySmall, fontWeight: '700', lineHeight: 22 }}>{it.title}</Text>
-              <Text style={{ color: colors.textPrimary, fontSize: typography.bodySmall, lineHeight: 22, marginTop: 2 }}>{it.text}</Text>
+              <Text style={{ color: colors.textPrimary, fontSize: typography.bodySmall, fontWeight: '700', lineHeight: 20 }}>{it.title}</Text>
+              <Text numberOfLines={2} style={{ color: colors.textSecondary, fontSize: typography.caption, lineHeight: 19, marginTop: 2 }}>{it.text}</Text>
             </View>
+            {it.onPress ? <Icon name="chevron-left" size={20} color={colors.textTertiary} /> : null}
           </View>
         );
         return it.onPress ? (

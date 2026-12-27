@@ -19,7 +19,7 @@
  * queries; they never leave the device and are not sent to analytics.
  */
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -27,14 +27,14 @@ import { useTheme } from '@hooks/useTheme';
 import { screen } from '@theme/spacing';
 import { Button, Card, LoadingState, PressScale, Reveal } from '@components/ui';
 import { Illustration } from '@components/illustrations';
-import { useCareKnowledge, useGuideIndex } from '@hooks/queries/useHealthGuide';
+import { useCareHubRefresh, useCareKnowledge, useGuideIndex } from '@hooks/queries/useHealthGuide';
 import {
   useContraceptionReminders, useContraceptionSummary, useSexualHealthChecks,
 } from '@hooks/queries/useReproductiveRecords';
 import type { HealthStackParamList } from '@navigation/types';
 import type { GuideMeta } from '@types/healthGuide.types';
 import { SectionTitle, UrgentHelp } from './components';
-import { CareFocusAndAskCard, CareKnowledgeSection, CoupleTalkCard } from './CareEngagement';
+import { CareFocusAndAskCard, CareKnowledgeSection, CoupleTalkCard, ExpandableArticleList } from './CareEngagement';
 import { faDateShort } from '@utils/persian';
 import {
   AREA_TITLES, CHECK_GROUPS, ESSENTIAL_SAFETY_FALLBACK, HUB_INTRO_FA, HUB_LEARN_SUB_FA, HUB_SECTION_LEARN_FA,
@@ -152,6 +152,7 @@ export default function HealthGuideHubScreen() {
   const { data, isLoading, isError, refetch } = useGuideIndex();
   const careKnowledge = useCareKnowledge();
   const checks = useSexualHealthChecks();
+  const { refreshing, onRefresh } = useCareHubRefresh();
 
   const articles: GuideMeta[] = data?.articles ?? [];
   const { essential, byArea, comparison } = splitGuide(articles);
@@ -171,6 +172,14 @@ export default function HealthGuideHubScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ paddingHorizontal: screen.gutter, paddingTop: screen.top, paddingBottom: screen.bottomTab }}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+        />
+      }
       testID="health-guide-hub"
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
@@ -214,7 +223,7 @@ export default function HealthGuideHubScreen() {
       <SectionTitle>{HUB_SECTION_URGENT_FA}</SectionTitle>
       {isLoading ? <LoadingState /> : null}
       {essential.length > 0 ? (
-        <UrgentHelp items={essential.map((a) => ({ key: a.slug, title: a.title_fa, text: a.summary_fa, onPress: () => open(a.slug) }))} />
+        <UrgentHelp items={essential.slice(0, 3).map((a) => ({ key: a.slug, title: a.title_fa, text: a.summary_fa, onPress: () => open(a.slug) }))} />
       ) : null}
       {showFallback ? (
         <UrgentHelp items={ESSENTIAL_SAFETY_FALLBACK.map((c) => ({ key: c.slug, title: c.title, text: c.text }))} />
@@ -241,28 +250,36 @@ export default function HealthGuideHubScreen() {
       {comparison || byArea('contraception').length > 0 ? (
         <View style={{ marginBottom: spacing[3] }}>
           <Text style={{ color: colors.textTertiary, fontSize: typography.caption, fontWeight: '700', marginBottom: spacing[1] }}>{AREA_TITLES.contraception}</Text>
-          <Card noPadding style={{ paddingHorizontal: spacing[4] }}>
-            {comparison ? (
-              <Row icon="table" title={comparison.title_fa} sub={comparison.summary_fa} onPress={() => navigation.navigate('MethodCompare')} last={byArea('contraception').length === 0} />
-            ) : null}
-            {byArea('contraception').map((a, i, arr) => (
-              <Row key={a.slug} icon="book-open-variant" title={a.title_fa} sub={a.summary_fa} onPress={() => open(a.slug)} last={i === arr.length - 1} />
-            ))}
-          </Card>
+          <ExpandableArticleList
+            items={[
+              ...(comparison ? [{ ...comparison, __isComparison: true }] : []),
+              ...byArea('contraception'),
+            ]}
+            initialCount={2}
+            renderItem={(a: GuideMeta & { __isComparison?: boolean }, i: number, arr: Array<GuideMeta & { __isComparison?: boolean }>) =>
+              a.__isComparison ? (
+                <Row key={a.slug} icon="table" title={a.title_fa} sub={a.summary_fa} onPress={() => navigation.navigate('MethodCompare')} last={i === arr.length - 1} />
+              ) : (
+                <Row key={a.slug} icon="book-open-variant" title={a.title_fa} sub={a.summary_fa} onPress={() => open(a.slug)} last={i === arr.length - 1} />
+              )
+            }
+          />
         </View>
       ) : null}
       {byArea('sexual_health').length > 0 ? (
         <View style={{ marginBottom: spacing[3] }}>
           <Text style={{ color: colors.textTertiary, fontSize: typography.caption, fontWeight: '700', marginBottom: spacing[1] }}>{AREA_TITLES.sexual_health}</Text>
-          <Card noPadding style={{ paddingHorizontal: spacing[4] }}>
-            {byArea('sexual_health').map((a, i, arr) => (
+          <ExpandableArticleList
+            items={byArea('sexual_health')}
+            initialCount={3}
+            renderItem={(a: GuideMeta, i: number, arr: GuideMeta[]) => (
               <Row key={a.slug} icon="book-open-variant" title={a.title_fa} sub={a.summary_fa} onPress={() => open(a.slug)} last={i === arr.length - 1} />
-            ))}
-          </Card>
+            )}
+          />
         </View>
       ) : null}
 
-      <CareKnowledgeSection />
+      {!hasLearn ? <CareKnowledgeSection /> : null}
       <CoupleTalkCard />
 
       <Text style={{ color: colors.textTertiary, fontSize: typography.caption, lineHeight: 20, marginTop: spacing[4] }}>{NOT_MEDICAL_ADVICE_FA}</Text>

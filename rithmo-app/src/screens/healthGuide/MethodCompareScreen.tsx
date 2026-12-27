@@ -5,7 +5,7 @@
  * says a method protects "completely".
  */
 import React, { useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@hooks/useTheme';
 import { screen } from '@theme/spacing';
@@ -71,7 +71,7 @@ function MethodCard({ m }: { m: MethodInfo }) {
 
 export default function MethodCompareScreen() {
   const { colors, spacing, typography, borderRadius } = useTheme();
-  const { data, isLoading, isError, error, refetch } = useMethodComparison();
+  const { data, isLoading, isRefetching, isError, error, refetch } = useMethodComparison();
   const [activeFilter, setActiveFilter] = useState<MethodFilterKey>('all');
 
   if (isLoading) { return <LoadingState fullScreen />; }
@@ -92,6 +92,14 @@ export default function MethodCompareScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ paddingHorizontal: screen.gutter, paddingTop: screen.top, paddingBottom: screen.bottomTab }}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefetching}
+          onRefresh={() => { refetch().catch(() => undefined); }}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+        />
+      }
       testID="method-compare"
     >
       {data.body.map((b, i) => <BlockView key={i} block={b} />)}

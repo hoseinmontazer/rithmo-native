@@ -39,8 +39,10 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { queryKeys } from '@api/queryKeys';
 import { useTheme } from '@hooks/useTheme';
 import { useAuth } from '@hooks/useAuth';
 import { useUnreadNotifications, useUnreadMessages, useNotificationPreferences } from '@hooks/queries/useNotifications';
@@ -138,12 +140,22 @@ export default function HomeScreen() {
     notifPrefs?.push_wellness_reminder,
   ]);
 
+  const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.allSettled([refetchProfile(), refetchToday()]);
+    await Promise.allSettled([
+      refetchProfile(),
+      refetchToday(),
+      queryClient.refetchQueries({ queryKey: queryKeys.knowledge.today() }),
+      queryClient.refetchQueries({ queryKey: queryKeys.aiReflection.daily() }),
+      queryClient.refetchQueries({ queryKey: queryKeys.notifications.unread() }),
+      queryClient.refetchQueries({ queryKey: queryKeys.messages.unread() }),
+      queryClient.refetchQueries({ queryKey: queryKeys.pregnancy.status() }),
+      queryClient.refetchQueries({ queryKey: ['medications', 'today'] }),
+    ]);
     setRefreshing(false);
-  }, [refetchProfile, refetchToday]);
+  }, [refetchProfile, refetchToday, queryClient]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const state = today?.state ?? null;

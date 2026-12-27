@@ -1,7 +1,8 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useLayoutEffect } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
 import { typography } from '@theme/typography';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@hooks/useTheme';
 import { screen } from '@theme/spacing';
 import { ACTION_ICONS, ICON_SIZE } from '@design-system/iconography';
@@ -25,9 +26,40 @@ export default function MessagesListScreen() {
   const [refreshing, setRefreshing] = React.useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await refetch();
+    await refetch().catch(() => undefined);
     setRefreshing(false);
   }, [refetch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refetch().catch(() => undefined);
+    }, [refetch]),
+  );
+
+  // PartnerMessages is nested inside ProfileStack with headerShown: false, so
+  // MessagesList is the root of MessagesStack and would otherwise have no Back
+  // button to return to Home/Care/Profile.
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerLeft: () => (
+        <TouchableOpacity
+          onPress={() => {
+            const parent = navigation.getParent<any>();
+            if (parent?.canGoBack?.()) {
+              parent.goBack();
+            } else {
+              navigation.navigate('HomeTab' as never);
+            }
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="بازگشت"
+          style={{ padding: 8, marginRight: 4 }}
+        >
+          <MaterialIcon name="arrow-right" size={22} color={colors.primaryDark} />
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, colors.primaryDark]);
 
   // Build a partnerId→displayName map from profile.partners so we never
   // show the truncated-ID placeholder ("Partner ab12ef") to the user.
