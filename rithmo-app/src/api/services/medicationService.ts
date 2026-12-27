@@ -9,7 +9,11 @@ import type {
   MedicationReminderRequest,
   MedicationType,
   MedicationTypeRequest,
+  MarkDoseRequest,
+  MedicationsToday,
+  NewUserMedication,
   UserMedication,
+  UserMedicationPatch,
   UserMedicationRequest,
 } from '@types/medication.types';
 import type { PaginatedResponse } from '@types/api.types';
@@ -79,7 +83,7 @@ export const medicationService = {
       .get<UserMedication[] | PaginatedResponse<UserMedication>>(API_ENDPOINTS.USER_MEDICATIONS)
       .then((r) => unwrapList(r.data)),
 
-  createUserMedication: (data: UserMedicationRequest) =>
+  createUserMedication: (data: UserMedicationRequest | NewUserMedication) =>
     apiClient.post<UserMedication>(API_ENDPOINTS.USER_MEDICATIONS, data).then((r) => r.data),
 
   getUserMedication: (id: number) =>
@@ -88,8 +92,21 @@ export const medicationService = {
   updateUserMedication: (id: number, data: UserMedicationRequest) =>
     apiClient.put<UserMedication>(`${API_ENDPOINTS.USER_MEDICATIONS}${id}/`, data).then((r) => r.data),
 
+  patchUserMedication: (id: number, data: UserMedicationPatch) =>
+    apiClient.patch<UserMedication>(`${API_ENDPOINTS.USER_MEDICATIONS}${id}/`, data).then((r) => r.data),
+
   deleteUserMedication: (id: number) =>
     apiClient.delete<void>(`${API_ENDPOINTS.USER_MEDICATIONS}${id}/`),
+
+  // ── Today's doses ─────────────────────────────────────────────────────────
+  /** `date` is the device's local date (YYYY-MM-DD). */
+  getToday: (date: string) =>
+    apiClient
+      .get<MedicationsToday>(API_ENDPOINTS.USER_MEDICATIONS_TODAY, { params: { date } })
+      .then((r) => r.data),
+
+  markDose: (data: MarkDoseRequest) =>
+    apiClient.post<MedicationsToday>(API_ENDPOINTS.USER_MEDICATIONS_TODAY, data).then((r) => r.data),
 
   // ── Medication Logs ───────────────────────────────────────────────────────
   listLogs: () =>

@@ -17,7 +17,7 @@ jest.mock('@react-navigation/native', () => ({
 type FakeRef = { ready: boolean; routeNames: string[] | undefined; navigate: jest.Mock };
 type Mod = {
   navigationRef: FakeRef;
-  navigateToNotificationTarget: (t: 'partner_home' | 'messages' | 'adaptive_checkin' | 'cycle_home' | null) => void;
+  navigateToNotificationTarget: (t: 'partner_home' | 'messages' | 'adaptive_checkin' | 'cycle_home' | 'medications' | null) => void;
   onNavigationContainerReady: () => void;
   onMainNavigatorReady: () => void;
 };
@@ -72,6 +72,19 @@ describe('cycle_home target', () => {
     jest.runAllTimers();
     expect(m.navigationRef.navigate).toHaveBeenCalledTimes(1);
     expect(m.navigationRef.navigate).toHaveBeenCalledWith('HomeTab', { screen: 'Home' });
+  });
+});
+
+describe('medications target', () => {
+  it('opens LogTab > Medications from a medication reminder, including a cold start', () => {
+    const m = load();
+    m.navigateToNotificationTarget('medications');
+    m.navigationRef.ready = true;
+    m.navigationRef.routeNames = OWNER_TABS;
+    m.onNavigationContainerReady();
+    m.onMainNavigatorReady();
+    jest.runAllTimers();
+    expect(m.navigationRef.navigate).toHaveBeenCalledWith('LogTab', { screen: 'Medications' });
   });
 });
 

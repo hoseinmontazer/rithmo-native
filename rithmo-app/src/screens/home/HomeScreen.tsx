@@ -74,6 +74,7 @@ import { DailyCheckInCard } from './components/DailyCheckInCard';
 import { SupportReceiptCard } from './components/SupportReceiptCard';
 import { TodayRecordedCard } from './components/TodayRecordedCard';
 import { CurrentPeriodCard } from './components/CurrentPeriodCard';
+import { TodayMedicationsCard } from './components/TodayMedicationsCard';
 import { visibleActions } from './visibleActions';
 import type { QuickLogFocus } from '../wellness/quickLogFocus';
 
@@ -358,6 +359,10 @@ export default function HomeScreen() {
                 tap, and on the usual last days a pop-up that asks whether it
                 has ended (renders nothing otherwise, or while pregnant). */}
             {!pregnancy?.has_active_pregnancy ? <CurrentPeriodCard onlyOngoing /> : null}
+            {/* Today's medications and supplements: one tap per dose, or an
+                invitation to add one (dismissible). For every owner, pregnant
+                or not, tracking a period or not. */}
+            <TodayMedicationsCard pregnant={Boolean(pregnancy?.has_active_pregnancy)} />
             <TodayRecordedCard
               values={state?.today_values}
               symptoms={state?.today_symptoms}

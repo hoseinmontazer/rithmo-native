@@ -612,7 +612,7 @@ export default function ProfileScreen() {
             <MenuRow
               icon={PROFILE_ICONS.medications}
               label="داروها و مکمل‌ها"
-              sub="ثبت و پیگیری داروها و مکمل‌های روزانه"
+              sub="یادآور و ثبت روزانه با یک تیک"
               accentColor={colors.follicular}
               onPress={() => navigation.navigate('LogTab' as never, { screen: 'Medications' } as never)}
             />
