@@ -12,6 +12,7 @@ import AskRithmoScreen from '@screens/insights/AskRithmoScreen';
 import { guideSectionTitle } from '@screens/home/partnerGuideContent';
 import { useRole } from '@hooks/useRole';
 import NotificationsScreen from '@screens/notifications/NotificationsScreen';
+import MedicationsScreen from '@screens/wellness/MedicationsScreen';
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
 
@@ -69,6 +70,13 @@ export function HomeStack() {
         name="PartnerAskRithmo"
         component={AskRithmoScreen}
         options={{ title: navTitle('PartnerAskRithmo') }}
+      />
+      {/* My medications, for both roles: each user's own records only. The
+          Home card, the Profile row and the reminder push all land here. */}
+      <Stack.Screen
+        name="Medications"
+        component={MedicationsScreen}
+        options={{ title: navTitle('Medications') }}
       />
     </Stack.Navigator>
   );

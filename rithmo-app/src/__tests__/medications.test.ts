@@ -62,6 +62,13 @@ describe('copy', () => {
     expect(nameSuggestions(false, ['آهن'])).not.toContain('آهن');
   });
 
+  it('offers a partner their own names, never pregnancy or contraceptive ones', () => {
+    const partner = nameSuggestions(true, [], true);
+    expect(partner).not.toContain('قرص ضدبارداری');
+    expect(partner).not.toContain('مولتی‌ویتامین بارداری');
+    expect(partner).toContain('ویتامین D');
+  });
+
   it('says how many doses are left, in Persian digits', () => {
     expect(todayLine([dose({}), dose({ time: '20:00' })])).toBe('۲ نوبت باقی مانده');
     expect(todayLine([dose({ status: 'taken' })])).toBe('همه‌ی داروهای امروز ثبت شد');

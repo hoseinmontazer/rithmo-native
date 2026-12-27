@@ -6,10 +6,11 @@
  * supplement or medicine and get reminded; it can be dismissed for good
  * (AsyncStorage), and adding one later from the Medications screen brings the
  * card back by itself. Works the same for every owner: pregnant, not tracking
- * a period, irregular or menopausal. A medication reminder push lands here.
+ * a period, irregular or menopausal. A partner gets the same card for their
+ * own medicines (never hers). A medication reminder push opens the screen.
  */
 import React, { memo, useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '@hooks/useTheme';
@@ -25,9 +26,13 @@ export const MEDICATION_INVITE_DISMISSED_KEY = 'medications_home_invite_dismisse
 
 interface Props {
   pregnant?: boolean;
+  /** Partner account: their own medicines, partner copy and suggestions. */
+  partner?: boolean;
+  /** Outer spacing; defaults to a top margin for the owner's Home. */
+  style?: StyleProp<ViewStyle>;
 }
 
-export const TodayMedicationsCard = memo(function TodayMedicationsCard({ pregnant = false }: Props) {
+export const TodayMedicationsCard = memo(function TodayMedicationsCard({ pregnant = false, partner = false, style }: Props) {
   const { colors, spacing, typography } = useTheme();
   const navigation = useNavigation();
   const date = todayISO();
@@ -46,7 +51,7 @@ export const TodayMedicationsCard = memo(function TodayMedicationsCard({ pregnan
 
   const openAll = () =>
     (navigation as unknown as { navigate: (n: string, p?: object) => void })
-      .navigate('LogTab', { screen: 'Medications' });
+      .navigate('HomeTab', { screen: 'Medications' });
 
   const onMark = (dose: MedicationDose, status: DoseStatus) =>
     mark.mutate({ medication_id: dose.medication_id, date, time: dose.time, status });
@@ -54,7 +59,7 @@ export const TodayMedicationsCard = memo(function TodayMedicationsCard({ pregnan
     mark.mutate({ medication_id: med.medication_id, date, time: null, status: 'taken' });
 
   const sheet = (
-    <AddMedicationSheet visible={adding} onClose={() => setAdding(false)} pregnant={pregnant} />
+    <AddMedicationSheet visible={adding} onClose={() => setAdding(false)} pregnant={pregnant} partner={partner} />
   );
 
   // ── No medications yet: a dismissible invitation ──────────────────────────
@@ -66,7 +71,7 @@ export const TodayMedicationsCard = memo(function TodayMedicationsCard({ pregnan
     };
     return (
       <>
-        <Card elevated={false} rounded="xl" style={{ marginTop: spacing[3], padding: spacing[4] }}>
+        <Card elevated={false} rounded="xl" style={[{ marginTop: spacing[3], padding: spacing[4] }, style]}>
           <View style={[styles.head, { gap: spacing[3] }]}>
             <View style={[styles.iconDot, { backgroundColor: colors.primaryLight }]}>
               <Icon name="pill" size={18} color={colors.primary} />
@@ -78,7 +83,9 @@ export const TodayMedicationsCard = memo(function TodayMedicationsCard({ pregnan
               <Text style={{ color: colors.textSecondary, fontSize: typography.caption, marginTop: 2, lineHeight: 21 }}>
                 {pregnant
                   ? 'اسید فولیک، آهن یا هر چه دکترت گفته را اضافه کن؛ سر وقت یادت می‌اندازیم.'
-                  : 'آهن، ویتامین D یا هر دارویی را اضافه کن؛ سر وقت یادت می‌اندازیم و با یک تیک ثبت می‌شود.'}
+                  : partner
+                    ? 'ویتامین، مکمل یا داروی خودت را اضافه کن؛ سر وقت یادت می‌اندازیم و با یک تیک ثبت می‌شود.'
+                    : 'آهن، ویتامین D یا هر دارویی را اضافه کن؛ سر وقت یادت می‌اندازیم و با یک تیک ثبت می‌شود.'}
               </Text>
             </View>
             <TouchableOpacity onPress={dismiss} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن">
@@ -105,7 +112,7 @@ export const TodayMedicationsCard = memo(function TodayMedicationsCard({ pregnan
 
   const line = todayLine(data.doses);
   return (
-    <Card elevated={false} rounded="xl" style={{ marginTop: spacing[3], padding: spacing[4] }}>
+    <Card elevated={false} rounded="xl" style={[{ marginTop: spacing[3], padding: spacing[4] }, style]}>
       <View style={[styles.head, { gap: spacing[2], marginBottom: spacing[3] }]}>
         <Icon name="pill" size={18} color={colors.primary} />
         <Text style={{ flex: 1, color: colors.textPrimary, fontSize: typography.bodySmall, fontWeight: '700' }}>

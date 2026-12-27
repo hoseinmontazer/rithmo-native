@@ -42,6 +42,7 @@ import { CheckInPrompt } from './components/CheckInPrompt';
 import { PartnerReflectionCard } from './components/PartnerReflectionCard';
 import { SupportActionRow } from './components/SupportActionRow';
 import { PartnerGuideEntry } from './components/PartnerGuideEntry';
+import { TodayMedicationsCard } from './components/TodayMedicationsCard';
 import { track } from '@analytics';
 import { toFa, faDate } from '@utils/persian';
 import { partnerResponseLine } from './supportReceipt';
@@ -798,6 +799,10 @@ export default function PartnerHomeScreen() {
             notification, so it is shown in EVERY state and never waits for
             the request above. Static content; it reads nothing about her. */}
         <PartnerGuideEntry />
+
+        {/* The partner's OWN medicines and supplements (never hers): today's
+            doses with one tap each, or a dismissible invitation. */}
+        <TodayMedicationsCard partner style={{ marginTop: 0, marginBottom: spacing[4] }} />
 
         {body}
       </ScrollView>

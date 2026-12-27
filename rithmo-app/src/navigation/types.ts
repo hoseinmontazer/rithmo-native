@@ -59,6 +59,9 @@ export type HomeStackParamList = {
   // Partner Ask Rithmo: partner-safe Q&A over consent-filtered support context
   // (DEC-007) and curated knowledge (DEC-011). Backend enforces role & consent.
   PartnerAskRithmo: { initialQuestion?: string } | undefined;
+  // My medications: the user's own medicines and supplements, for both roles
+  // (a partner has no LogTab). Reads only the signed-in user's records.
+  Medications:     undefined;
 };
 
 // ── Cycle Stack ───────────────────────────────────────────────────────────────
