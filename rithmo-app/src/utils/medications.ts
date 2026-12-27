@@ -36,10 +36,15 @@ const GENERAL_SUGGESTIONS = [
 const PREGNANCY_SUGGESTIONS = [
   'مولتی‌ویتامین بارداری', 'اسید فولیک', 'آهن', 'ویتامین D', 'کلسیم', 'امگا ۳',
 ];
+/** A partner tracks their own medicines; no pregnancy or contraceptive names. */
+const PARTNER_SUGGESTIONS = [
+  'مولتی‌ویتامین', 'ویتامین D', 'امگا ۳', 'منیزیم', 'زینک', 'مسکن',
+];
 
-export function nameSuggestions(pregnant: boolean, taken: string[] = []): string[] {
+export function nameSuggestions(pregnant: boolean, taken: string[] = [], partner = false): string[] {
   const have = new Set(taken.map((n) => n.trim()));
-  return (pregnant ? PREGNANCY_SUGGESTIONS : GENERAL_SUGGESTIONS).filter((n) => !have.has(n));
+  const list = partner ? PARTNER_SUGGESTIONS : pregnant ? PREGNANCY_SUGGESTIONS : GENERAL_SUGGESTIONS;
+  return list.filter((n) => !have.has(n));
 }
 
 /** "09:00" -> "۰۹:۰۰"; null -> "" */

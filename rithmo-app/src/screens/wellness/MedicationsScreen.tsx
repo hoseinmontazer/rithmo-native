@@ -23,6 +23,7 @@ import {
   useUserMedications,
 } from '@hooks/queries/useMedications';
 import { usePregnancyStatus } from '@hooks/queries/usePregnancy';
+import { useRole } from '@hooks/useRole';
 import { todayISO } from '@utils/dateUtils';
 import { faTime, frequencyLabel, weekLine } from '@utils/medications';
 import { toFa } from '@utils/persian';
@@ -34,6 +35,8 @@ export default function MedicationsScreen() {
   const { data: today, refetch: refetchToday } = useMedicationsToday(date);
   const { data: medications, isLoading, refetch: refetchMeds } = useUserMedications();
   const { data: pregnancy } = usePregnancyStatus();
+  // Partners keep their own medicines here too (reached from their Home).
+  const { isPartner } = useRole();
   const mark = useMarkDose();
   const patch = usePatchUserMedication();
   const remove = useDeleteUserMedication();
@@ -189,7 +192,8 @@ export default function MedicationsScreen() {
       <AddMedicationSheet
         visible={sheetOpen}
         onClose={() => { setSheetOpen(false); setEditing(null); }}
-        pregnant={Boolean(pregnancy?.has_active_pregnancy)}
+        pregnant={!isPartner && Boolean(pregnancy?.has_active_pregnancy)}
+        partner={isPartner}
         existingNames={names}
         editing={editing}
       />

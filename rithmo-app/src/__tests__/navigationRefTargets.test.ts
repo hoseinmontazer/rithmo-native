@@ -76,7 +76,7 @@ describe('cycle_home target', () => {
 });
 
 describe('medications target', () => {
-  it('opens LogTab > Medications from a medication reminder, including a cold start', () => {
+  it('opens HomeTab > Medications from a medication reminder, including a cold start', () => {
     const m = load();
     m.navigateToNotificationTarget('medications');
     m.navigationRef.ready = true;
@@ -84,7 +84,7 @@ describe('medications target', () => {
     m.onNavigationContainerReady();
     m.onMainNavigatorReady();
     jest.runAllTimers();
-    expect(m.navigationRef.navigate).toHaveBeenCalledWith('LogTab', { screen: 'Medications' });
+    expect(m.navigationRef.navigate).toHaveBeenCalledWith('HomeTab', { screen: 'Medications' });
   });
 });
 

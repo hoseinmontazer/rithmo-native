@@ -39,6 +39,8 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   pregnant?: boolean;
+  /** Partner account: their own medicines, partner name suggestions. */
+  partner?: boolean;
   /** Names the user already has, left out of the suggestions. */
   existingNames?: string[];
   /** Edit this medication instead of adding a new one. */
@@ -47,7 +49,7 @@ interface Props {
 
 type Step = 'what' | 'when';
 
-export function AddMedicationSheet({ visible, onClose, pregnant = false, existingNames = [], editing }: Props) {
+export function AddMedicationSheet({ visible, onClose, pregnant = false, partner = false, existingNames = [], editing }: Props) {
   const { colors, spacing, typography, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const toast = useToast();
@@ -81,7 +83,7 @@ export function AddMedicationSheet({ visible, onClose, pregnant = false, existin
     }
   }, [visible, editing]);
 
-  const suggestions = useMemo(() => nameSuggestions(pregnant, existingNames), [pregnant, existingNames]);
+  const suggestions = useMemo(() => nameSuggestions(pregnant, existingNames, partner), [pregnant, existingNames, partner]);
   const saving = create.isPending || patch.isPending;
 
   const pickFrequency = (key: string) => {

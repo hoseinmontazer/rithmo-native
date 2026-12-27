@@ -609,13 +609,6 @@ export default function ProfileScreen() {
               accentColor={colors.primary}
               onPress={() => navigation.navigate('LogTab' as never, { screen: 'WellnessDashboard' } as never)}
             />
-            <MenuRow
-              icon={PROFILE_ICONS.medications}
-              label="داروها و مکمل‌ها"
-              sub="یادآور و ثبت روزانه با یک تیک"
-              accentColor={colors.follicular}
-              onPress={() => navigation.navigate('LogTab' as never, { screen: 'Medications' } as never)}
-            />
             {/* Optional and private to the owner; nothing else in the app
                 reads it. No status is fetched here, so opening Profile makes
                 no extra request and shows no goal on this screen. */}
@@ -628,6 +621,14 @@ export default function ProfileScreen() {
             />
           </>
         )}
+        {/* Every role keeps their own medicines (partners included). */}
+        <MenuRow
+          icon={PROFILE_ICONS.medications}
+          label="داروها و مکمل‌ها"
+          sub="یادآور و ثبت روزانه با یک تیک"
+          accentColor={colors.follicular}
+          onPress={() => navigation.navigate('HomeTab' as never, { screen: 'Medications' } as never)}
+        />
         <MenuRow
           icon={PROFILE_ICONS.settings}
           label="تنظیمات و قفل برنامه"
