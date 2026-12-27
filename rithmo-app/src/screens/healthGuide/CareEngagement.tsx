@@ -19,6 +19,7 @@ import { useProfile } from '@hooks/queries/useProfile';
 import { useCareKnowledge } from '@hooks/queries/useHealthGuide';
 import type { CareKnowledgeItem } from '@api/services/healthGuideService';
 import { Badge, Card } from '@components/ui';
+import { toFa } from '@utils/persian';
 import { draftRoute } from '@screens/home/partnerGuideNav';
 import { resolveChatTarget } from '@screens/home/supportActions';
 import {
@@ -229,10 +230,52 @@ function CareKnowledgeRow({ item, last }: { item: CareKnowledgeItem; last: boole
   );
 }
 
-export function CareKnowledgeSection() {
+export function ExpandableArticleList({
+  items,
+  initialCount = 3,
+  renderItem,
+}: {
+  items: any[];
+  initialCount?: number;
+  renderItem: (item: any, index: number, visibleItems: any[]) => React.ReactNode;
+}) {
+  const { colors, spacing, typography } = useTheme();
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll || items.length <= initialCount ? items : items.slice(0, initialCount);
+
+  return (
+    <Card noPadding style={{ paddingHorizontal: spacing[4] }}>
+      {visible.map((item, idx) => renderItem(item, idx, visible))}
+      {items.length > initialCount ? (
+        <TouchableOpacity
+          onPress={() => setShowAll((v) => !v)}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingVertical: spacing[3],
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+          }}
+        >
+          <Text style={{ color: colors.primary, fontSize: typography.caption, fontWeight: '700' }}>
+            {showAll ? 'نمایش کمتر' : `مشاهده همه (${toFa(items.length)} مورد)`}
+          </Text>
+          <Icon name={showAll ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
+        </TouchableOpacity>
+      ) : null}
+    </Card>
+  );
+}
+
+export function CareKnowledgeSection({ compact = false }: { compact?: boolean }) {
   const { colors, spacing, typography } = useTheme();
   const { data: items } = useCareKnowledge();
   const [focus] = useCareFocus();
+  const [showAll, setShowAll] = useState(false);
 
   if (!items || items.length === 0) { return null; }
 
@@ -243,7 +286,8 @@ export function CareKnowledgeSection() {
     const bp = preferred.has(b.category) ? 0 : 1;
     return ap - bp;
   });
-  const visible = sorted.slice(0, 6);
+  const cap = compact ? 3 : 5;
+  const visible = showAll || sorted.length <= cap ? sorted : sorted.slice(0, cap);
 
   return (
     <View style={{ marginBottom: spacing[3] }}>
@@ -254,6 +298,27 @@ export function CareKnowledgeSection() {
         {visible.map((item, idx) => (
           <CareKnowledgeRow key={item.id} item={item} last={idx === visible.length - 1} />
         ))}
+        {sorted.length > cap ? (
+          <TouchableOpacity
+            onPress={() => setShowAll((v) => !v)}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: spacing[3],
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+            }}
+          >
+            <Text style={{ color: colors.primary, fontSize: typography.caption, fontWeight: '700' }}>
+              {showAll ? 'نمایش کمتر' : `مشاهده همه (${toFa(sorted.length)} مورد)`}
+            </Text>
+            <Icon name={showAll ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
+          </TouchableOpacity>
+        ) : null}
       </Card>
     </View>
   );
@@ -263,6 +328,7 @@ export function CoupleTalkCard() {
   const { colors, spacing, typography, borderRadius } = useTheme();
   const navigation = useNavigation<any>();
   const { data: profile } = useProfile();
+  const [expanded, setExpanded] = useState(false);
   const chatTarget = resolveChatTarget(profile?.partners as any);
 
   const openDraft = (text: string) => {
@@ -273,49 +339,60 @@ export function CoupleTalkCard() {
 
   return (
     <Card style={{ padding: spacing[4], marginTop: spacing[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+      <TouchableOpacity
+        onPress={() => setExpanded((v) => !v)}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}
+      >
         <Icon name="heart-outline" size={20} color={colors.primary} />
-        <Text style={{ flex: 1, color: colors.textPrimary, fontSize: typography.bodySmall, fontWeight: '700' }}>
-          گفت‌وگوی راحت با شریک
-        </Text>
-      </View>
-      <Text style={{ color: colors.textSecondary, fontSize: typography.caption, lineHeight: 20, marginTop: spacing[1] }}>
-        مراقبت جنسی یک موضوع دوطرفه است. هر جمله فقط یک نمونه است و هیچ پیامی خودکار فرستاده نمی‌شود.
-      </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.textPrimary, fontSize: typography.bodySmall, fontWeight: '700' }}>
+            گفت‌وگوی راحت با شریک
+          </Text>
+          <Text style={{ color: colors.textTertiary, fontSize: typography.caption, marginTop: 2 }}>
+            {`${toFa(COUPLE_CARE_STARTERS.length)} پیشنهاد شروع گفت‌وگو (بدون ارسال خودکار)`}
+          </Text>
+        </View>
+        <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textTertiary} />
+      </TouchableOpacity>
 
-      <View style={{ gap: spacing[2], marginTop: spacing[3] }}>
-        {COUPLE_CARE_STARTERS.map((s) => (
-          <View
-            key={s.id}
-            style={{
-              padding: spacing[3],
-              borderRadius: borderRadius.md,
-              backgroundColor: colors.surfaceSecondary,
-            }}
-          >
-            <Text style={{ color: colors.textPrimary, fontSize: typography.caption, fontWeight: '700' }}>
-              {s.title}
-            </Text>
-            <Text style={{ color: colors.textSecondary, fontSize: typography.caption, lineHeight: 20, marginTop: 4 }}>
-              {`«${s.message}»`}
-            </Text>
-            {chatTarget ? (
-              <TouchableOpacity
-                onPress={() => openDraft(s.message)}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel={`باز کردن پیش‌نویس پیام: ${s.title}`}
-                style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing[2] }}
-              >
-                <Icon name="message-text-outline" size={16} color={colors.primary} />
-                <Text style={{ color: colors.primary, fontSize: typography.caption, fontWeight: '700' }}>
-                  باز کردن در پیام‌ها
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        ))}
-      </View>
+      {expanded ? (
+        <View style={{ gap: spacing[2], marginTop: spacing[3] }}>
+          {COUPLE_CARE_STARTERS.map((s) => (
+            <View
+              key={s.id}
+              style={{
+                padding: spacing[3],
+                borderRadius: borderRadius.md,
+                backgroundColor: colors.surfaceSecondary,
+              }}
+            >
+              <Text style={{ color: colors.textPrimary, fontSize: typography.caption, fontWeight: '700' }}>
+                {s.title}
+              </Text>
+              <Text style={{ color: colors.textSecondary, fontSize: typography.caption, lineHeight: 20, marginTop: 4 }}>
+                {`«${s.message}»`}
+              </Text>
+              {chatTarget ? (
+                <TouchableOpacity
+                  onPress={() => openDraft(s.message)}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`باز کردن پیش‌نویس پیام: ${s.title}`}
+                  style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing[2] }}
+                >
+                  <Icon name="message-text-outline" size={16} color={colors.primary} />
+                  <Text style={{ color: colors.primary, fontSize: typography.caption, fontWeight: '700' }}>
+                    باز کردن در پیام‌ها
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
     </Card>
   );
 }

@@ -29,7 +29,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useQueryClient } from '@tanstack/react-query';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { queryKeys } from '@api/queryKeys';
 import { useTheme } from '@hooks/useTheme';
 import { screen } from '@theme/spacing';
 import { textRoles } from '@theme/typography';
@@ -225,13 +227,20 @@ export default function PartnerHomeScreen() {
   const { reflection: partnerReflection } = usePartnerReflection();
   const hasReflection = Boolean(partnerReflection);
   const { mutate: logPartnerAction } = useLogPartnerAction();
+  const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await refetch().catch(() => undefined);
+    await Promise.allSettled([
+      refetch(),
+      queryClient.refetchQueries({ queryKey: queryKeys.profile.all() }),
+      queryClient.refetchQueries({ queryKey: queryKeys.aiReflection.partner() }),
+      queryClient.refetchQueries({ queryKey: queryKeys.notifications.unread() }),
+      queryClient.refetchQueries({ queryKey: queryKeys.messages.unread() }),
+    ]);
     setRefreshing(false);
-  }, [refetch]);
+  }, [refetch, queryClient]);
 
   // Whether a partner is linked and whether anything is shared - never any
   // of her data. `theme` is the coarse support bucket the server already
