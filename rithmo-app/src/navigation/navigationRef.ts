@@ -47,6 +47,8 @@ const TARGET_ROUTES: Record<NotificationTarget, { tab: string; params?: Record<s
   // Owner-only by type (period notifications). Home's current-period card
   // carries the "has it ended?" prompt and the end buttons.
   cycle_home: { tab: 'HomeTab', params: { screen: 'Home' } },
+  // Owner-only (LogTab): today's doses checklist.
+  medications: { tab: 'LogTab', params: { screen: 'Medications' } },
 };
 
 let pendingTarget: NotificationTarget | null = null;

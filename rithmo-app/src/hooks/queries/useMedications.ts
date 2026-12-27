@@ -1,11 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { medicationService } from '@api/services/medicationService';
 import { queryKeys } from '@api/queryKeys';
+import { applyMark } from '@utils/medications';
 import type {
   MedicationDrugRequest,
   MedicationLogRequest,
   MedicationReminderRequest,
+  MarkDoseRequest,
   MedicationTypeRequest,
+  MedicationsToday,
+  NewUserMedication,
+  UserMedicationPatch,
   UserMedicationRequest,
 } from '@types/medication.types';
 
@@ -178,13 +183,65 @@ export function useDeleteMedicationDrug() {
   });
 }
 
+/** A medication change also changes today's doses (Home card, screen). */
+function refreshMedications(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: queryKeys.medications.userMedications() });
+  queryClient.invalidateQueries({ queryKey: ['medications', 'today'] });
+}
+
 export function useCreateUserMedication() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: UserMedicationRequest) =>
+    mutationFn: (data: UserMedicationRequest | NewUserMedication) =>
       medicationService.createUserMedication(data),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.medications.userMedications() }),
+    onSuccess: () => refreshMedications(queryClient),
+  });
+}
+
+export function usePatchUserMedication() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: UserMedicationPatch }) =>
+      medicationService.patchUserMedication(id, data),
+    onSuccess: () => refreshMedications(queryClient),
+  });
+}
+
+/** Today's doses for the device's local date. */
+export function useMedicationsToday(date: string) {
+  return useQuery({
+    queryKey: queryKeys.medications.today(date),
+    queryFn: () => medicationService.getToday(date),
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * Tick a dose taken/skipped (or clear it). The list updates at once and
+ * settles on the server's answer; a failure puts the previous list back.
+ */
+export function useMarkDose() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: MarkDoseRequest) => medicationService.markDose(data),
+    onMutate: async (data) => {
+      const key = queryKeys.medications.today(data.date);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<MedicationsToday>(key);
+      if (previous) {
+        queryClient.setQueryData<MedicationsToday>(key, {
+          ...previous,
+          doses: applyMark(previous.doses, data),
+        });
+      }
+      return { previous, key };
+    },
+    onError: (_err, _data, ctx) => {
+      if (ctx?.previous) { queryClient.setQueryData(ctx.key, ctx.previous); }
+    },
+    onSuccess: (payload, data) => {
+      queryClient.setQueryData(queryKeys.medications.today(data.date), payload);
+    },
   });
 }
 
@@ -202,8 +259,7 @@ export function useDeleteUserMedication() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => medicationService.deleteUserMedication(id),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.medications.userMedications() }),
+    onSuccess: () => refreshMedications(queryClient),
   });
 }
 

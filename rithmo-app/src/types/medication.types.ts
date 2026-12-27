@@ -33,15 +33,19 @@ export interface MedicationInteractionWarning {
 
 export interface UserMedication {
   id: number;
-  medication: number;
+  /** Catalog drug, or null when the user typed the name (custom_name). */
+  medication: number | null;
   custom_name: string;
   dosage: string;
-  frequency: 'daily' | 'weekly' | 'monthly' | 'as_needed' | 'custom' | string;
+  frequency: 'daily' | 'twice_daily' | 'three_times_daily' | 'weekly' | 'monthly' | 'as_needed' | 'custom' | string;
   custom_frequency: string;
   start_date: string;
   end_date: string | null;
   notes: string;
   is_active: boolean;
+  reason?: string;
+  /** Local reminder times, "HH:MM". Writing replaces them; [] removes them. */
+  reminder_times?: string[];
   // Read-only fields computed by UserMedicationSerializer
   medication_name?: string;
   medication_details?: MedicationDrug;
@@ -67,6 +71,55 @@ export interface MedicationLog {
 }
 
 export type MedicationLogRequest = Omit<MedicationLog, 'id'>;
+
+/** A new medication: a typed name is enough; the rest is optional. */
+export interface NewUserMedication {
+  custom_name: string;
+  dosage?: string;
+  frequency: string;
+  reminder_times?: string[];
+  utc_offset_minutes?: number;
+}
+
+export type UserMedicationPatch = Partial<
+  Pick<UserMedication, 'custom_name' | 'dosage' | 'frequency' | 'is_active' | 'reminder_times'>
+> & { utc_offset_minutes?: number };
+
+export type DoseStatus = 'taken' | 'skipped' | null;
+
+/** One planned dose today (GET /api/medications/my-medications/today/). */
+export interface MedicationDose {
+  medication_id: number;
+  name: string;
+  dosage: string;
+  /** "HH:MM", or null for a dose without a set time. */
+  time: string | null;
+  status: DoseStatus;
+  event_id: number | null;
+}
+
+export interface AsNeededMedication {
+  medication_id: number;
+  name: string;
+  dosage: string;
+  taken_today: number;
+}
+
+export interface MedicationsToday {
+  date: string;
+  doses: MedicationDose[];
+  as_needed: AsNeededMedication[];
+  /** Planned vs taken doses over the last 7 days, today included. */
+  week: { planned: number; taken: number };
+  has_medications: boolean;
+}
+
+export interface MarkDoseRequest {
+  medication_id: number;
+  date: string;
+  time: string | null;
+  status: DoseStatus;
+}
 
 export interface MedicationReminder {
   id: number;

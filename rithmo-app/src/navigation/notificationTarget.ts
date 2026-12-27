@@ -9,7 +9,7 @@
  * is derived from `notification_type` + `related_type`. Pure and dependency
  * free so it is trivially testable.
  */
-export type NotificationTarget = 'partner_home' | 'messages' | 'adaptive_checkin' | 'cycle_home';
+export type NotificationTarget = 'partner_home' | 'messages' | 'adaptive_checkin' | 'cycle_home' | 'medications';
 
 export interface NotificationTargetInput {
   notification_type?: string | null;
@@ -18,7 +18,7 @@ export interface NotificationTargetInput {
 }
 
 /** Explicit targets the server may send. Anything else is ignored. */
-const EXPLICIT_TARGETS: ReadonlyArray<string> = ['partner_home', 'messages'];
+const EXPLICIT_TARGETS: ReadonlyArray<string> = ['partner_home', 'messages', 'medications'];
 
 export function resolveNotificationTarget(
   input: NotificationTargetInput | null | undefined,
@@ -39,5 +39,7 @@ export function resolveNotificationTarget(
   // notifications land on Home, whose current-period card asks the question
   // and has the end buttons, so the user never has to go looking for it.
   if (type === 'period_reminder' && relatedType === 'period') { return 'cycle_home'; }
+  // "Time for your medication": the screen whose checklist ticks it off.
+  if (type === 'medication_reminder') { return 'medications'; }
   return null;
 }

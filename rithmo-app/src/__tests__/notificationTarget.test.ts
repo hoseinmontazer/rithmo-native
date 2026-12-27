@@ -29,6 +29,11 @@ describe('resolveNotificationTarget', () => {
     expect(resolveNotificationTarget({ notification_type: 'period_reminder' })).toBeNull();
   });
 
+  it('a medication reminder opens the medications checklist', () => {
+    expect(resolveNotificationTarget({ notification_type: 'medication_reminder', related_type: 'medication' })).toBe('medications');
+    expect(resolveNotificationTarget({ notification_type: 'x', target: 'medications' })).toBe('medications');
+  });
+
   it('everything else is null', () => {
     expect(resolveNotificationTarget({ notification_type: 'system' })).toBeNull();
     expect(resolveNotificationTarget({ notification_type: 'partner_message' })).toBeNull();

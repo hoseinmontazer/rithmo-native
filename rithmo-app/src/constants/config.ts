@@ -138,6 +138,7 @@ export const API_ENDPOINTS = {
   MEDICATION_DRUGS: '/api/medications/drugs/',
   MEDICATION_DRUG_SEARCH: '/api/medications/drugs/search/',
   USER_MEDICATIONS: '/api/medications/my-medications/',
+  USER_MEDICATIONS_TODAY: '/api/medications/my-medications/today/',
   MEDICATION_LOGS: '/api/medications/logs/',
   MEDICATION_REMINDERS: '/api/medications/reminders/',
   // Subscriptions

@@ -64,6 +64,7 @@ export const queryKeys = {
     drug: (id: number) => ['medications', 'drugs', id] as const,
     drugSearch: (q: string) => ['medications', 'drugs', 'search', q] as const,
     userMedications: () => ['medications', 'userMedications'] as const,
+    today: (date: string) => ['medications', 'today', date] as const,
     userMedication: (id: number) => ['medications', 'userMedications', id] as const,
     logs: () => ['medications', 'logs'] as const,
     log: (id: number) => ['medications', 'logs', id] as const,
