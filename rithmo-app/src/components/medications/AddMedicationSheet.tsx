@@ -10,6 +10,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Dimensions,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -56,7 +57,7 @@ type Step = 'what' | 'when';
  * cover the inputs. The window shrinkage already applied (if any) is
  * subtracted, so the sheet is never lifted twice.
  */
-function useAndroidKeyboardInset(): { inset: number; onLayout: (h: number) => void } {
+function useAndroidKeyboardInset(): { inset: number; height: number; onLayout: (h: number) => void } {
   const [kb, setKb] = useState(0);
   const [base, setBase] = useState(0);
   const [current, setCurrent] = useState(0);
@@ -72,13 +73,22 @@ function useAndroidKeyboardInset(): { inset: number; onLayout: (h: number) => vo
     setBase((b) => Math.max(b, h));
   };
   const shrunk = base > 0 && current > 0 ? Math.max(0, base - current) : 0;
-  return { inset: kb > 0 ? Math.max(0, kb - shrunk) : 0, onLayout };
+  return { inset: kb > 0 ? Math.max(0, kb - shrunk) : 0, height: current, onLayout };
 }
 
 export function AddMedicationSheet({ visible, onClose, pregnant = false, partner = false, existingNames = [], editing }: Props) {
   const { colors, spacing, typography, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useAndroidKeyboardInset();
+  // The modal window extends under a 3-button navigation bar while safe-area
+  // insets report 0 inside it, which hid the footer button (as in
+  // ConfirmSheet). Reserve that gap; with the keyboard up, the keyboard inset
+  // already covers it.
+  const navBarGap =
+    Platform.OS === 'android'
+      ? Math.max(0, Dimensions.get('screen').height - Dimensions.get('window').height)
+      : 0;
+  const bottomGap = keyboard.inset > 0 ? keyboard.inset : Math.max(navBarGap, insets.bottom);
   const toast = useToast();
   const create = useCreateUserMedication();
   const patch = usePatchUserMedication();
@@ -176,13 +186,13 @@ export function AddMedicationSheet({ visible, onClose, pregnant = false, partner
   );
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <TouchableWithoutFeedback onPress={onClose} accessible={false}>
         <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(0,0,0,0.45)' }]} />
       </TouchableWithoutFeedback>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.sheetWrap, { paddingBottom: keyboard.inset }]}
+        style={[styles.sheetWrap, { paddingBottom: bottomGap }]}
         onLayout={(e) => keyboard.onLayout(e.nativeEvent.layout.height)}
       >
         <View
@@ -191,12 +201,16 @@ export function AddMedicationSheet({ visible, onClose, pregnant = false, partner
             borderTopLeftRadius: borderRadius.xl,
             borderTopRightRadius: borderRadius.xl,
             padding: spacing[5],
-            paddingBottom: spacing[5] + (keyboard.inset > 0 ? 0 : insets.bottom),
-            maxHeight: '90%',
+            paddingBottom: spacing[5],
+            // The space actually left above the keyboard, so the footer
+            // buttons below the scroll area are never pushed off screen.
+            maxHeight: keyboard.height > 0
+              ? Math.max(240, (keyboard.height - bottomGap) * 0.9)
+              : '90%',
           }}
           accessibilityViewIsModal
         >
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }}>
             <Text style={{ color: colors.textTertiary, fontSize: typography.micro }}>
               {step === 'what' ? 'قدم ۱ از ۲' : 'قدم ۲ از ۲'}
             </Text>
@@ -299,24 +313,26 @@ export function AddMedicationSheet({ visible, onClose, pregnant = false, partner
               </Text>
             ) : null}
 
-            <View style={{ marginTop: spacing[5], gap: spacing[2] }}>
-              {step === 'what' ? (
-                <Button label="ادامه" onPress={next} size="md" fullWidth />
-              ) : (
-                <>
-                  <Button
-                    label={editing ? 'ذخیره' : 'افزودن'}
-                    onPress={save}
-                    loading={saving}
-                    disabled={saving}
-                    size="md"
-                    fullWidth
-                  />
-                  <Button label="برگشت" variant="ghost" onPress={() => setStep('what')} size="md" fullWidth />
-                </>
-              )}
-            </View>
           </ScrollView>
+
+          {/* Footer outside the scroll area: always visible, keyboard or not. */}
+          <View style={{ marginTop: spacing[4], gap: spacing[2] }}>
+            {step === 'what' ? (
+              <Button label="ادامه" onPress={next} size="md" fullWidth />
+            ) : (
+              <>
+                <Button
+                  label={editing ? 'ذخیره' : 'افزودن'}
+                  onPress={save}
+                  loading={saving}
+                  disabled={saving}
+                  size="md"
+                  fullWidth
+                />
+                <Button label="برگشت" variant="ghost" onPress={() => setStep('what')} size="md" fullWidth />
+              </>
+            )}
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
